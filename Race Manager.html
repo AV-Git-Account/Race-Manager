@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101619">
+  <title>Race Manager</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101619;
+      --panel: #182124;
+      --panel-raised: #1d292d;
+      --line: #2b393d;
+      --text: #edf3ee;
+      --muted: #91a09c;
+      --lime: #c8f169;
+      --lime-ink: #1c2810;
+      --orange: #ff9a57;
+      --red: #ff8175;
+      --shadow: 0 18px 50px #00000022;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 85% -8%, #263b3033 0, transparent 34rem),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--lime);
+      outline-offset: 3px;
+    }
+
+    .app-shell { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 32px 0 70px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 48px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      display: grid; width: 42px; height: 42px; place-items: center;
+      border-radius: 13px; background: var(--lime); color: var(--lime-ink);
+    }
+    .brand-mark svg { width: 24px; height: 24px; }
+    .brand-name { font-size: 15px; font-weight: 750; letter-spacing: -.03em; }
+    .brand-caption { color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; }
+    .top-actions { display: flex; align-items: center; gap: 12px; }
+    .save-state { color: var(--muted); font-size: 12px; }
+    .save-dot { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--lime); }
+    .button {
+      display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 9px;
+      padding: 0 16px; border: 1px solid var(--line); border-radius: 10px;
+      background: transparent; color: var(--text); font-weight: 650; transition: .18s ease;
+    }
+    .button:hover { border-color: #66776c; background: #ffffff08; }
+    .button:disabled { opacity: .38; cursor: not-allowed; }
+    .button.primary { border-color: var(--lime); background: var(--lime); color: var(--lime-ink); }
+    .button.primary:hover { background: #d7ff88; }
+    .button svg { width: 16px; height: 16px; }
+    .button.small { min-height: 34px; padding: 0 11px; font-size: 12px; }
+    .button.danger { color: var(--red); }
+    .file-picker[hidden] { display: none; }
+
+    .eyebrow { color: var(--lime); font-size: 11px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 8px 0 9px; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -.055em; }
+    .intro { max-width: 610px; margin: 0; color: var(--muted); }
+    .plan-name-field {
+      display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px;
+      max-width: 470px; margin-top: 18px; color: #b7c2bd; font-size: 11px; font-weight: 650;
+    }
+    .plan-name-field input { min-height: 38px; margin: 0; }
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
+    .hero-actions { display: flex; align-items: center; gap: 9px; flex-shrink: 0; }
+    .button[hidden], .form-grid[hidden] { display: none; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 30px 0 34px; }
+    .stat {
+      min-height: 92px; padding: 17px 19px; border: 1px solid var(--line); border-radius: 13px;
+      background: linear-gradient(145deg, #1a2427, #151e21);
+    }
+    .stat-label { color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; }
+    .stat-value { display: flex; align-items: baseline; gap: 8px; margin-top: 5px; font-size: 25px; font-weight: 750; letter-spacing: -.04em; }
+    .stat-unit { color: var(--muted); font-size: 12px; font-weight: 500; letter-spacing: 0; }
+
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
+    .section-heading h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
+    .section-meta { color: var(--muted); font-size: 12px; }
+    .section-controls { display: flex; align-items: center; gap: 12px; }
+    .blocks { display: grid; gap: 12px; }
+    .blocks[hidden] { display: none; }
+    .flowchart-viewport {
+      overflow: auto; border: 1px solid var(--line); border-radius: 14px;
+      background: linear-gradient(145deg, #182124, #141c1f);
+      scrollbar-color: #50605a #172022;
+    }
+    .flowchart-viewport[hidden] { display: none; }
+    .flow-canvas { position: relative; width: max-content; min-width: 100%; padding: 0 32px 34px; }
+    .flow-wires { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    .flow-wire { fill: none; stroke: var(--lime); stroke-width: 2; opacity: .76; }
+    .flow-wire.skipped { stroke-dasharray: 6 5; opacity: .58; }
+    .flow-nodes {
+      position: relative; z-index: 1; display: grid;
+      grid-template-columns: repeat(var(--flow-columns), 238px);
+      grid-template-rows: repeat(var(--flow-rows), minmax(184px, auto));
+      align-items: stretch; gap: 34px 72px; margin-top: var(--flow-top-pad);
+    }
+    .flow-node {
+      min-width: 0; padding: 15px; border: 1px solid #35443e; border-left: 3px solid var(--orange);
+      border-radius: 12px; background: #1d292d; box-shadow: 0 12px 30px #00000024;
+    }
+    .flow-node.driver-node { border-left-color: var(--lime); }
+    .flow-node-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .flow-sequence { color: #84918b; font: 750 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .1em; }
+    .flow-node h3 { margin: 7px 0 12px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.25; }
+    .flow-content-label { margin-bottom: 5px; color: #879691; font-size: 9px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .flow-inputs { display: grid; gap: 7px; }
+    .flow-source { display: grid; gap: 3px; }
+    .flow-source-name { color: #9eaaa4; font-size: 10px; }
+    .flow-range { color: #d2e9b0; font: 600 10px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    .flow-output { margin-top: 12px; padding-top: 10px; border-top: 1px solid #ffffff12; }
+    .flow-output-value { color: #ffc090; font: 650 11px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    .flow-empty { color: #75837e; font-size: 10px; }
+    .flow-legend { display: flex; align-items: center; gap: 17px; padding: 0 18px 15px; color: var(--muted); font-size: 10px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; }
+    .legend-line { width: 23px; border-top: 2px solid var(--lime); }
+    .legend-line.dashed { border-top-style: dashed; opacity: .7; }
+    .flowchart-description { margin: 0; padding: 14px 16px 0; color: var(--muted); font-size: 11px; }
+    .finish-results { padding: 16px 22px 18px; border-top: 1px solid #ffffff12; }
+    .finish-results-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 12px; }
+    .finish-results-head h4 { margin: 0; font-size: 13px; }
+    .finish-results-controls { display: flex; align-items: center; gap: 8px; }
+    .finish-sort { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; }
+    .finish-sort select { width: auto; min-width: 140px; min-height: 34px; margin: 0; }
+    .finish-table-wrap { overflow-x: auto; }
+    .finish-table-wrap[hidden] { display: none; }
+    .finish-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .finish-table th { padding: 7px 10px; color: #879691; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+    .finish-table td { padding: 5px 10px; border-top: 1px solid #ffffff0c; font-size: 12px; }
+    .finish-place { width: 64px; color: var(--muted); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .finish-variable { color: #d2e9b0; font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .finish-laps-input { width: 100px !important; min-height: 32px !important; margin: 0 !important; }
+    .finish-empty { padding: 13px 10px !important; color: var(--muted); }
+    .notes-dialog {
+      width: min(560px, calc(100vw - 32px)); max-width: none; padding: 0;
+      border: 1px solid #43534a; border-radius: 16px; background: var(--panel); color: var(--text);
+      box-shadow: 0 24px 80px #00000088;
+    }
+    .notes-dialog::backdrop { background: #080d0ebd; backdrop-filter: blur(3px); }
+    .notes-form { padding: 24px; }
+    .notes-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+    .notes-heading h2 { margin: 0; font-size: 20px; letter-spacing: -.03em; }
+    .notes-subtitle { margin-top: 5px; color: var(--muted); font-size: 12px; }
+    .notes-textarea {
+      display: block; width: 100%; min-height: 230px; padding: 12px;
+      border: 1px solid #394944; border-radius: 9px; background: #11191a; color: var(--text);
+      font: inherit; font-size: 14px; line-height: 1.6; resize: vertical;
+    }
+    .notes-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+    .notes-count { color: var(--muted); font-size: 11px; }
+    .notes-actions { display: flex; gap: 8px; }
+    .flow-notes-button { min-height: 28px !important; padding: 0 8px !important; font-size: 10px !important; }
+    .block-card {
+      position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 14px;
+      background: var(--panel); box-shadow: var(--shadow);
+    }
+    .block-card::before { position: absolute; inset: 0 auto 0 0; width: 3px; background: #74847b; content: ""; }
+    .block-card.driver-card::before { background: var(--lime); }
+    .block-card:not(.driver-card)::before { background: var(--orange); }
+    .block-main { display: grid; grid-template-columns: 58px minmax(180px, 1.1fr) minmax(260px, 1.25fr) minmax(190px, 1fr) auto; align-items: center; gap: 20px; padding: 20px 22px; }
+    .sequence { color: #64736f; font: 750 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; }
+    .block-title { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 15px; font-weight: 700; }
+    .block-id { padding: 2px 6px; border: 1px solid #53615b; border-radius: 5px; color: #bac6bb; font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; }
+    .block-kind { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .field-label { display: block; margin-bottom: 5px; color: #879691; font-size: 10px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
+    .variable-list { display: flex; flex-wrap: wrap; gap: 5px; }
+    .variable-chip {
+      padding: 4px 7px; border: 1px solid #33433e; border-radius: 6px;
+      background: #202e2a; color: #d2e9b0; font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .variable-chip.output { border-color: #4a3c30; background: #30261f; color: #ffc090; }
+    .variable-empty { color: #75837e; font-size: 12px; }
+    .block-tools { display: flex; justify-content: flex-end; gap: 7px; }
+    .driver-edit { display: flex; align-items: center; gap: 7px; }
+    .driver-edit input { width: 68px; min-height: 34px; }
+    .block-format { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 12px; }
+    .block-format label { color: var(--muted); font-size: 11px; }
+    .block-format select { width: 100%; min-width: 0; min-height: 34px; margin: 0; }
+
+    .input-entry {
+      display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 5px;
+      width: 100%; padding: 5px 2px; border-bottom: 1px solid #ffffff0c;
+    }
+    .input-entry:last-child { border-bottom: 0; }
+    .input-list {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(var(--input-rows), auto); grid-auto-flow: column; column-gap: 9px;
+    }
+    .input-ref { min-width: 0; color: #d2e9b0; font: 600 10px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    .input-ref small { color: #83918b; font: 11px ui-sans-serif, system-ui, sans-serif; }
+    .remove-input {
+      display: grid; width: 24px; height: 24px; place-items: center; padding: 0;
+      border: 0; border-radius: 6px; background: transparent; color: #88948f;
+    }
+    .remove-input:hover { background: #ff81751a; color: var(--red); }
+    .remove-input svg { width: 13px; height: 13px; }
+
+    .form-panel { margin-top: 18px; padding: 22px; border: 1px solid #3b4a3e; border-radius: 14px; background: #19221e; }
+    .form-panel[hidden] { display: none; }
+    .form-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 20px; }
+    .form-heading h3 { margin: 0; font-size: 17px; }
+    .form-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .form-grid { display: grid; grid-template-columns: 1.3fr .55fr .7fr .55fr .55fr auto; align-items: end; gap: 12px; }
+    label { color: #b7c2bd; font-size: 11px; font-weight: 650; }
+    input, select {
+      display: block; width: 100%; min-height: 40px; margin-top: 7px; padding: 0 11px;
+      border: 1px solid #394944; border-radius: 8px; background: #11191a; color: var(--text);
+    }
+    input::placeholder { color: #66736e; }
+    select:disabled { opacity: .5; }
+    .form-error { min-height: 20px; margin: 10px 0 0; color: var(--red); font-size: 12px; }
+    .form-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; }
+    .helper { color: var(--muted); font-size: 11px; }
+
+    .inputs-editor { margin-top: 18px; padding-top: 16px; border-top: 1px solid #ffffff12; }
+    .inputs-title { margin: 0 0 11px; color: #d7e0da; font-size: 12px; font-weight: 700; }
+    .input-add-row { display: grid; grid-template-columns: minmax(180px, 1fr) 100px auto 100px auto; align-items: end; gap: 10px; max-width: 670px; }
+    .input-add-row input, .input-add-row select { min-height: 36px; margin-top: 5px; }
+    .input-pending { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+    .pending-chip { display: flex; align-items: center; gap: 7px; padding: 5px 7px 5px 9px; border: 1px solid #33433e; border-radius: 7px; background: #202e2a; color: #d2e9b0; font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .pending-chip button { display: grid; width: 17px; height: 17px; place-items: center; padding: 0; border: 0; background: transparent; color: #a4b0aa; }
+    .pending-chip button:hover { color: var(--red); }
+    .empty-note { padding: 22px; border: 1px dashed #34413d; border-radius: 12px; color: var(--muted); text-align: center; font-size: 13px; }
+    .toast { position: fixed; right: 24px; bottom: 24px; z-index: 5; padding: 11px 15px; border: 1px solid #405249; border-radius: 9px; background: #202d28; color: var(--text); box-shadow: var(--shadow); font-size: 13px; }
+    .toast[hidden] { display: none; }
+    .footer-note { margin-top: 26px; color: #64716d; font-size: 11px; text-align: center; }
+
+    @media (max-width: 850px) {
+      .block-main { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+      .block-main > :nth-child(3) { grid-column: 2; }
+      .block-main > :nth-child(4) { grid-column: 3; }
+      .block-main > :nth-child(5) { grid-column: 2 / -1; }
+      .block-tools { justify-content: flex-start; }
+      .form-grid { grid-template-columns: 1fr 1fr 1fr; }
+      .form-grid .form-submit { grid-column: 1 / -1; }
+      .form-grid .form-submit .button { width: 100%; }
+    }
+    @media (max-width: 560px) {
+      .app-shell { width: min(100% - 30px, 1120px); padding-top: 19px; }
+      .topbar { align-items: flex-start; margin-bottom: 34px; }
+      .top-actions { flex-direction: column-reverse; align-items: flex-end; gap: 7px; }
+      .save-state { font-size: 10px; }
+      .hero { align-items: flex-start; flex-direction: column; }
+      .hero .button { width: 100%; }
+      .hero-actions { width: 100%; flex-direction: column; }
+      .plan-name-field { grid-template-columns: 1fr; gap: 5px; max-width: none; }
+      .stats { gap: 7px; margin: 24px 0; }
+      .stat { min-height: 76px; padding: 12px; }
+      .stat-label { font-size: 9px; letter-spacing: .06em; }
+      .stat-value { font-size: 21px; }
+      .block-main { grid-template-columns: 26px minmax(0, 1fr); gap: 13px; padding: 17px 15px; }
+      .block-main > .block-column, .driver-edit, .block-tools { grid-column: 2; }
+      .block-tools { grid-row: auto; }
+      .section-heading { align-items: center; gap: 10px; }
+      .section-controls { gap: 7px; }
+      .section-controls .section-meta { display: none; }
+      .flowchart-viewport { margin: 0 -2px; }
+      .form-panel { padding: 17px 14px; }
+      .form-grid { grid-template-columns: 1fr 1fr; }
+      .input-add-row { grid-template-columns: 1fr 1fr; }
+      .input-add-row label:first-child { grid-column: 1 / -1; }
+      .input-add-row #addSingleInputButton { grid-column: 2; }
+      .input-add-row #addInputButton { grid-column: 1 / -1; }
+      .form-footer { align-items: flex-start; flex-direction: column; }
+      .form-footer .button { width: 100%; }
+      .notes-form { padding: 18px; }
+      .finish-results { padding: 14px; }
+      .finish-results-head { align-items: flex-start; flex-direction: column; gap: 9px; }
+      .finish-results-controls { width: 100%; justify-content: space-between; }
+      .notes-footer { align-items: flex-start; flex-direction: column; }
+      .notes-actions { width: 100%; }
+      .notes-actions .button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 8.5 6h3L7 17.5H4Zm7 0L15.5 6h3L14 17.5h-3Zm7 0 2-5h3l-2 5h-3Z" fill="currentColor"/></svg>
+        </div>
+        <div><div class="brand-name">Race Manager</div><div class="brand-caption">Race day, in order</div></div>
+      </div>
+      <div class="top-actions">
+        <span class="save-state" id="saveState"><span class="save-dot"></span>Saved on this device</span>
+        <button class="button small" id="newPlanButton" type="button">New plan</button>
+        <input class="file-picker" id="importFile" type="file" accept=".json,application/json" hidden>
+        <button class="button small" id="importButton" type="button" aria-label="Import a race from a JSON file">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 12V3m0 0L6.5 6.5M10 3l3.5 3.5M4 10v6h12v-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Import race
+        </button>
+        <button class="button small" id="exportButton" type="button" aria-label="Export race plan as JSON">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 13v3h12v-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Export
+        </button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Race setup / blocks</div>
+        <h1>Build your race flow.</h1>
+        <p class="intro">Organise each stage in sequence. Connect driver seed ranges from earlier blocks to keep every progression clear.</p>
+        <label class="plan-name-field" for="planName">
+          Plan name
+          <input id="planName" type="text" maxlength="80" value="Race Plan" placeholder="Race Plan" autocomplete="off">
+        </label>
+      </div>
+      <div class="hero-actions">
+        <button class="button primary" id="addBlockButton" type="button">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Add a block
+        </button>
+        <button class="button" id="addFinishButton" type="button">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 3v14m0 0h10.5l-2.2-3.5L14.5 10H4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Add finish block
+        </button>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Race plan summary">
+      <div class="stat"><div class="stat-label">Total blocks</div><div class="stat-value" id="blockCount">1 <span class="stat-unit">stage</span></div></div>
+      <div class="stat"><div class="stat-label">Driver seeds</div><div class="stat-value" id="seedCount">16 <span class="stat-unit">in list</span></div></div>
+      <div class="stat"><div class="stat-label">Latest output</div><div class="stat-value" id="latestOutput">DL1–DL16</div></div>
+    </section>
+
+    <section aria-labelledby="blocksHeading">
+      <div class="section-heading">
+        <h2 id="blocksHeading">Race blocks</h2>
+        <div class="section-controls">
+          <span class="section-meta" id="sequenceHint">Blocks run from top to bottom</span>
+          <button class="button small" id="toggleFlowButton" type="button" aria-pressed="false">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="3" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><rect x="12.5" y="13" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M7.5 5h3a2 2 0 0 1 2 2v6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="m10.5 11 2 2 2-2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="flowButtonText">Show flow chart</span>
+          </button>
+        </div>
+      </div>
+      <div class="blocks" id="blocksList"></div>
+      <div class="flowchart-viewport" id="flowChart" role="region" aria-label="Block sequence flow chart" hidden>
+        <p class="flowchart-description">Arrows show which earlier block supplies each input range. Scroll horizontally to follow the full sequence.</p>
+        <div class="flow-canvas" id="flowCanvas">
+          <svg class="flow-wires" id="flowWires" aria-hidden="true"></svg>
+          <div class="flow-nodes" id="flowNodes"></div>
+        </div>
+        <div class="flow-legend" aria-hidden="true">
+          <span class="legend-item"><span class="legend-line"></span>Input dependency</span>
+          <span class="legend-item"><span class="legend-line dashed"></span>Uses an earlier stage</span>
+        </div>
+      </div>
+    </section>
+
+    <form class="form-panel" id="blockForm" hidden>
+      <div class="form-heading">
+        <div>
+          <h3 id="formTitle">Add race block</h3>
+          <p id="formDescription">Inputs can reference outputs from any earlier block.</p>
+        </div>
+        <button class="button small" id="closeFormButton" type="button" aria-label="Close block form">Close</button>
+      </div>
+      <div class="form-grid" id="formGrid">
+        <label>Block name
+          <input id="blockName" type="text" maxlength="40" placeholder="e.g. Qualifying" required>
+        </label>
+        <label>Block ID
+          <input id="blockId" type="text" maxlength="2" placeholder="QF" required autocomplete="off">
+        </label>
+        <label>Output prefix
+          <input id="outputPrefix" type="text" maxlength="4" placeholder="Q1" required autocomplete="off">
+        </label>
+        <label>Output start
+          <input id="outputStart" type="number" min="1" max="999" value="1" required>
+        </label>
+        <label>Output end
+          <input id="outputEnd" type="number" min="1" max="999" value="8" required>
+        </label>
+        <div class="form-submit"><button class="button primary" id="topSaveBlockButton" type="submit">Add block</button></div>
+      </div>
+      <div class="inputs-editor" id="inputsEditor">
+        <p class="inputs-title">Input variables <span class="helper">(add one or more ranges)</span></p>
+        <div class="input-add-row">
+          <label>From previous block
+            <select id="inputSource" aria-label="Input source block"></select>
+          </label>
+          <label>Seed from
+            <input id="inputStart" type="number" min="1" max="999" value="1">
+          </label>
+          <button class="button small" id="addSingleInputButton" type="button">Add single</button>
+          <label>Seed to
+            <input id="inputEnd" type="number" min="1" max="999" value="8">
+          </label>
+          <button class="button small" id="addInputButton" type="button">Add range</button>
+        </div>
+        <div class="input-pending" id="pendingInputs" aria-live="polite"></div>
+      </div>
+      <p class="form-error" id="formError" role="alert"></p>
+      <div class="form-footer">
+        <span class="helper">IDs are two letters or numbers and must be unique.</span>
+        <button class="button primary" id="saveBlockButton" type="submit">Add block</button>
+      </div>
+    </form>
+
+    <p class="footer-note">Your race plan is saved locally in this browser.</p>
+  </main>
+  <dialog class="notes-dialog" id="notesDialog" aria-labelledby="notesTitle">
+    <form class="notes-form" id="notesForm">
+      <div class="notes-heading">
+        <div>
+          <h2 id="notesTitle">Block notes</h2>
+          <div class="notes-subtitle" id="notesSubtitle"></div>
+        </div>
+        <button class="button small" id="closeNotesButton" type="button" aria-label="Close notes">Close</button>
+      </div>
+      <label for="notesText">Notes</label>
+      <textarea class="notes-textarea" id="notesText" maxlength="10000" placeholder="Add notes for this block…"></textarea>
+      <div class="notes-footer">
+        <span class="notes-count" id="notesCount">0 / 10000</span>
+        <div class="notes-actions">
+          <button class="button" id="cancelNotesButton" type="button">Cancel</button>
+          <button class="button primary" type="submit">Save notes</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "raceManager.blocks.v1";
+      const PLAN_NAME_KEY = "raceManager.planName.v1";
+      const DEFAULT_PLAN_NAME = "Race Plan";
+      const BLOCK_FORMATS = ["Round Robin", "Euro Round Robin", "Custom Set", "Step Up", "Qualifying"];
+      const initialBlocks = [{
+        sequence: 1,
+        name: "Driver List",
+        id: "DL",
+        outputPrefix: "DL",
+        outputStart: 1,
+        outputEnd: 16,
+        inputs: [],
+        notes: "",
+        type: "driver"
+      }];
+
+      const elements = {
+        blocksList: document.getElementById("blocksList"),
+        flowChart: document.getElementById("flowChart"),
+        flowCanvas: document.getElementById("flowCanvas"),
+        flowWires: document.getElementById("flowWires"),
+        flowNodes: document.getElementById("flowNodes"),
+        flowButton: document.getElementById("toggleFlowButton"),
+        flowButtonText: document.getElementById("flowButtonText"),
+        planName: document.getElementById("planName"),
+        addFinishButton: document.getElementById("addFinishButton"),
+        blockCount: document.getElementById("blockCount"),
+        seedCount: document.getElementById("seedCount"),
+        latestOutput: document.getElementById("latestOutput"),
+        sequenceHint: document.getElementById("sequenceHint"),
+        form: document.getElementById("blockForm"),
+        name: document.getElementById("blockName"),
+        id: document.getElementById("blockId"),
+        formGrid: document.getElementById("formGrid"),
+        prefix: document.getElementById("outputPrefix"),
+        outputStart: document.getElementById("outputStart"),
+        outputEnd: document.getElementById("outputEnd"),
+        inputSource: document.getElementById("inputSource"),
+        inputStart: document.getElementById("inputStart"),
+        inputEnd: document.getElementById("inputEnd"),
+        pendingInputs: document.getElementById("pendingInputs"),
+        error: document.getElementById("formError"),
+        saveButton: document.getElementById("saveBlockButton"),
+        topSaveButton: document.getElementById("topSaveBlockButton"),
+        formTitle: document.getElementById("formTitle"),
+        formDescription: document.getElementById("formDescription"),
+        inputsEditor: document.getElementById("inputsEditor"),
+        toast: document.getElementById("toast"),
+        importFile: document.getElementById("importFile"),
+        notesDialog: document.getElementById("notesDialog"),
+        notesForm: document.getElementById("notesForm"),
+        notesTitle: document.getElementById("notesTitle"),
+        notesSubtitle: document.getElementById("notesSubtitle"),
+        notesText: document.getElementById("notesText"),
+        notesCount: document.getElementById("notesCount"),
+        newPlanButton: document.getElementById("newPlanButton")
+      };
+
+      let blocks = loadBlocks();
+      let planName = loadPlanName();
+      let pendingInputs = [];
+      let editingBlockId = null;
+      let notesEditingBlockId = null;
+      let toastTimer;
+      elements.planName.value = planName;
+
+      function loadBlocks() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+          if (Array.isArray(saved) && saved.length && saved[0].type === "driver") {
+            return saved.map((block, index) => {
+              const type = index === 0 ? "driver" : block.type === "finish" ? "finish" : "stage";
+              return {
+                sequence: index + 1,
+                name: String(block.name || ""),
+                id: String(block.id || ""),
+                outputPrefix: String(block.outputPrefix || ""),
+                outputStart: Number(block.outputStart),
+                outputEnd: Number(block.outputEnd),
+                inputs: Array.isArray(block.inputs) ? block.inputs : [],
+                notes: typeof block.notes === "string" ? block.notes.slice(0, 10000) : "",
+                type,
+                ...(type === "stage" ? {
+                  formatType: BLOCK_FORMATS.includes(block.formatType) ? block.formatType : BLOCK_FORMATS[0]
+                } : {}),
+                ...(type === "finish" ? {
+                  sortMode: ["laps", "alpha", "range"].includes(block.sortMode) ? block.sortMode : "range",
+                  lapCounts: block.lapCounts && typeof block.lapCounts === "object" && !Array.isArray(block.lapCounts) ? block.lapCounts : {},
+                  collapsed: block.collapsed === true
+                } : {})
+              };
+            });
+          }
+        } catch (error) {
+          console.error("Could not load the saved race plan.", error);
+          showToast("Saved data could not be read. A new plan was started.");
+        }
+        return structuredClone(initialBlocks);
+      }
+
+      function loadPlanName() {
+        try {
+          const saved = localStorage.getItem(PLAN_NAME_KEY);
+          return saved && saved.trim() ? saved.slice(0, 80) : DEFAULT_PLAN_NAME;
+        } catch (error) {
+          console.error("Could not load the saved plan name.", error);
+          showToast("Saved plan name could not be read.");
+          return DEFAULT_PLAN_NAME;
+        }
+      }
+
+      function persist() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(blocks));
+          localStorage.setItem(PLAN_NAME_KEY, planName);
+          document.getElementById("saveState").innerHTML = '<span class="save-dot"></span>Saved on this device';
+          return true;
+        } catch (error) {
+          console.error("Could not save the race plan.", error);
+          document.getElementById("saveState").textContent = "Could not save";
+          showToast("Unable to save. Check browser storage availability.");
+          return false;
+        }
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, character => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        })[character]);
+      }
+
+      function formatRange(prefix, start, end) {
+        return start === end ? `${prefix}.${start}` : `${prefix}.${start}–${prefix}.${end}`;
+      }
+
+      function getFinishResults(block) {
+        const results = [];
+        const seen = new Set();
+        block.inputs.forEach(input => {
+          const source = blocks.find(item => item.id === input.sourceId);
+          if (!source) return;
+          for (let seed = input.start; seed <= input.end; seed += 1) {
+            const key = `${source.id}:${seed}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const savedLaps = block.lapCounts && block.lapCounts[key];
+            results.push({
+              key,
+              variable: `${source.outputPrefix}.${seed}`,
+              laps: savedLaps === "" || savedLaps === null || savedLaps === undefined || !Number.isFinite(Number(savedLaps))
+                ? null
+                : Number(savedLaps),
+              order: results.length
+            });
+          }
+        });
+        if (block.sortMode === "alpha") {
+          results.sort((left, right) => left.variable.localeCompare(right.variable, undefined, { numeric: true }) || left.order - right.order);
+        } else if (block.sortMode === "laps") {
+          results.sort((left, right) => {
+            if (left.laps === null && right.laps !== null) return 1;
+            if (left.laps !== null && right.laps === null) return -1;
+            return (right.laps || 0) - (left.laps || 0) || left.order - right.order;
+          });
+        }
+        return results;
+      }
+
+      function renderFinishResults(block) {
+        const results = getFinishResults(block);
+        const rows = results.length
+          ? results.map((result, index) => `
+            <tr>
+              <td>${index + 1}</td>
+              <td>${escapeHtml(result.variable)}</td>
+              <td><input class="finish-laps-input" type="number" min="0" step="1" value="${result.laps === null ? "" : result.laps}" data-finish-laps="${escapeHtml(result.key)}" aria-label="Laps for ${escapeHtml(result.variable)}"></td>
+            </tr>`).join("")
+          : '<tr><td colspan="3" class="finish-empty">Add input variables to show the overall result.</td></tr>';
+        return `
+          <div class="finish-results">
+            <div class="finish-results-head">
+              <h4>Overall result</h4>
+              <div class="finish-results-controls">
+                <label class="finish-sort">Sort by
+                  <select data-finish-sort aria-label="Sort overall result">
+                    <option value="laps"${block.sortMode === "laps" ? " selected" : ""}>Laps</option>
+                    <option value="alpha"${block.sortMode === "alpha" ? " selected" : ""}>A-Z</option>
+                    <option value="range"${block.sortMode === "range" ? " selected" : ""}>Range order</option>
+                  </select>
+                </label>
+                <button class="button small" type="button" data-toggle-finish-collapse aria-expanded="${!block.collapsed}" aria-controls="finish-results-${escapeHtml(block.id)}">${block.collapsed ? "Expand results" : "Collapse results"}</button>
+              </div>
+            </div>
+            <div class="finish-table-wrap" id="finish-results-${escapeHtml(block.id)}"${block.collapsed ? " hidden" : ""}>
+              <table class="finish-table">
+                <thead><tr><th>Place</th><th>Variable</th><th>Laps</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+
+      function render() {
+        elements.blocksList.innerHTML = "";
+        blocks.forEach((block, index) => {
+          const card = document.createElement("article");
+          card.className = `block-card${block.type === "driver" ? " driver-card" : ""}`;
+          card.dataset.blockId = block.id;
+          const inputMarkup = block.inputs.length
+            ? block.inputs.map((input, inputIndex) => {
+              const source = blocks.find(item => item.id === input.sourceId);
+              const sourcePrefix = source ? source.outputPrefix : "?";
+              return `<div class="input-entry"><span class="input-ref">${escapeHtml(formatRange(sourcePrefix, input.start, input.end))}${source ? ` <small>from ${escapeHtml(source.name)}</small>` : " <small>(missing source)</small>"}</span>${block.type !== "driver" ? `<button class="remove-input" type="button" data-remove-input="${inputIndex}" aria-label="Remove input range"><svg viewBox="0 0 16 16" fill="none"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>` : ""}</div>`;
+            }).join("")
+            : '<span class="variable-empty">No input variables</span>';
+          const notesButton = `<button class="button small" type="button" data-edit-notes aria-label="Open notes for ${escapeHtml(block.name)}">${block.notes && block.notes.trim() ? "Notes •" : "Notes"}</button>`;
+          const driverEdit = block.type === "driver"
+            ? `<div class="driver-edit"><label class="field-label" for="driverSeedCount">Seed count</label><input id="driverSeedCount" type="number" min="1" max="999" value="${block.outputEnd}" aria-label="Driver seed count"><button class="button small" type="button" data-save-driver>Save</button><button class="button small" type="button" data-edit-block>Edit</button>${notesButton}</div>`
+            : block.type === "finish"
+              ? `<div class="block-tools"><button class="button small" type="button" data-edit-block>Edit variables</button>${notesButton}<button class="button small danger" type="button" data-delete-block>Remove</button></div>`
+              : `<div class="block-tools"><button class="button small" type="button" data-move-block="up" aria-label="Move ${escapeHtml(block.name)} up" title="Move up"${index === 1 ? " disabled" : ""}>↑</button><button class="button small" type="button" data-move-block="down" aria-label="Move ${escapeHtml(block.name)} down" title="Move down"${index === blocks.length - 1 || blocks[index + 1].type === "finish" ? " disabled" : ""}>↓</button><button class="button small" type="button" data-edit-block>Edit</button>${notesButton}<button class="button small danger" type="button" data-delete-block>Remove</button></div>`;
+
+          const outputMarkup = block.type === "finish"
+            ? '<span class="variable-chip output">Overall result</span>'
+            : `<span class="variable-chip output">${escapeHtml(formatRange(block.outputPrefix, block.outputStart, block.outputEnd))}</span>`;
+          const formatSelector = block.type === "stage"
+            ? `<div class="block-format"><label for="block-format-${escapeHtml(block.id)}">Format</label><select id="block-format-${escapeHtml(block.id)}" data-block-format aria-label="Format for ${escapeHtml(block.name)}">${BLOCK_FORMATS.map(format => `<option value="${escapeHtml(format)}"${block.formatType === format ? " selected" : ""}>${escapeHtml(format)}</option>`).join("")}</select></div>`
+            : "";
+          card.innerHTML = `
+            <div class="block-main">
+              <div class="sequence">#${String(index + 1).padStart(2, "0")}</div>
+              <div class="block-column">
+                <h3 class="block-title">${escapeHtml(block.name)} <span class="block-id">${escapeHtml(block.id)}</span></h3>
+                <div class="block-kind">${block.type === "driver" ? "Starting grid" : block.type === "finish" ? "Finish" : `Stage ${index + 1}`}</div>
+              </div>
+              <div class="block-column">
+                <span class="field-label">Inputs</span>
+                <div class="input-list" style="--input-rows:${Math.max(1, Math.ceil(block.inputs.length / 2))}">${inputMarkup}</div>
+              </div>
+              <div class="block-column">
+                ${formatSelector}
+                <span class="field-label">Output variables</span>
+                <div class="variable-list">${outputMarkup}</div>
+              </div>
+              ${driverEdit}
+            </div>`;
+          if (block.type === "finish") card.insertAdjacentHTML("beforeend", renderFinishResults(block));
+          elements.blocksList.appendChild(card);
+        });
+
+        const driverBlock = blocks[0];
+        const latestBlock = blocks[blocks.length - 1];
+        elements.blockCount.innerHTML = `${blocks.length} <span class="stat-unit">${blocks.length === 1 ? "block" : "blocks"}</span>`;
+        elements.seedCount.innerHTML = `${driverBlock.outputEnd - driverBlock.outputStart + 1} <span class="stat-unit">in list</span>`;
+        elements.latestOutput.textContent = latestBlock.type === "finish" ? "Overall result" : formatRange(latestBlock.outputPrefix, latestBlock.outputStart, latestBlock.outputEnd);
+        elements.sequenceHint.textContent = `${blocks.length} ${blocks.length === 1 ? "block" : "blocks"} · run from top to bottom`;
+        elements.addFinishButton.hidden = blocks.some(block => block.type === "finish");
+        if (!elements.flowChart.hidden) renderFlowChart();
+      }
+
+      function renderFlowChart() {
+        const levels = new Map();
+        const byId = new Map(blocks.map(block => [block.id, block]));
+        blocks.forEach(block => {
+          const sourceLevels = block.inputs
+            .map(input => byId.get(input.sourceId))
+            .filter(source => source && source !== block)
+            .map(source => levels.get(source.id))
+            .filter(level => Number.isInteger(level));
+          const deepestExistingLevel = Math.max(...Array.from(levels.values()), -1);
+          levels.set(block.id, block.type === "finish"
+            ? deepestExistingLevel + 1
+            : sourceLevels.length ? Math.max(...sourceLevels) + 1 : 0);
+        });
+
+        const columns = new Map();
+        blocks.forEach(block => {
+          const level = levels.get(block.id);
+          if (!columns.has(level)) columns.set(level, []);
+          columns.get(level).push(block);
+        });
+        const maxLevel = Math.max(...columns.keys());
+        const maxRows = Math.max(...Array.from(columns.values(), column => column.length));
+        const links = [];
+        blocks.forEach(target => {
+          const seenSources = new Set();
+          target.inputs.forEach(input => {
+            const source = byId.get(input.sourceId);
+            if (!source || seenSources.has(source.id)) return;
+            seenSources.add(source.id);
+            links.push({ source, target, skipped: levels.get(target.id) - levels.get(source.id) > 1 });
+          });
+        });
+        const skippedLinks = links.filter(link => link.skipped);
+        const topPad = 38 + skippedLinks.length * 15;
+        elements.flowNodes.style.setProperty("--flow-columns", maxLevel + 1);
+        elements.flowNodes.style.setProperty("--flow-rows", maxRows);
+        elements.flowNodes.style.setProperty("--flow-top-pad", `${topPad}px`);
+        elements.flowNodes.innerHTML = "";
+
+        blocks.forEach((block, index) => {
+          const node = document.createElement("article");
+          node.className = `flow-node${block.type === "driver" ? " driver-node" : ""}`;
+          node.dataset.blockId = block.id;
+          node.style.gridColumn = levels.get(block.id) + 1;
+          node.style.gridRow = columns.get(levels.get(block.id)).indexOf(block) + 1;
+
+          const inputGroups = new Map();
+          block.inputs.forEach(input => {
+            const source = byId.get(input.sourceId);
+            if (!inputGroups.has(input.sourceId)) inputGroups.set(input.sourceId, { source, ranges: [] });
+            inputGroups.get(input.sourceId).ranges.push(formatRange(source ? source.outputPrefix : "?", input.start, input.end));
+          });
+          const inputMarkup = inputGroups.size
+            ? Array.from(inputGroups.values(), group => `
+              <div class="flow-source">
+                <span class="flow-source-name">${escapeHtml(group.source ? group.source.name : "Missing source")}</span>
+                <span class="flow-range">${group.ranges.map(escapeHtml).join(" · ")}</span>
+              </div>`).join("")
+            : '<span class="flow-empty">Starting seed list</span>';
+
+          node.innerHTML = `
+            <div class="flow-node-top">
+              <span class="flow-sequence">BLOCK ${String(index + 1).padStart(2, "0")}</span>
+              <span class="block-id">${escapeHtml(block.id)}</span>
+              <button class="button small flow-notes-button" type="button" data-edit-notes aria-label="Open notes for ${escapeHtml(block.name)}">${block.notes && block.notes.trim() ? "Notes •" : "Notes"}</button>
+            </div>
+            <h3>${escapeHtml(block.name)}</h3>
+            <div class="flow-content-label">Inputs</div>
+            <div class="flow-inputs">${inputMarkup}</div>
+            <div class="flow-output">
+              <div class="flow-content-label">Output</div>
+              <div class="flow-output-value">${block.type === "finish" ? "Overall result" : escapeHtml(formatRange(block.outputPrefix, block.outputStart, block.outputEnd))}</div>
+            </div>`;
+          elements.flowNodes.appendChild(node);
+        });
+
+        requestAnimationFrame(() => drawFlowLinks(links, skippedLinks, topPad));
+      }
+
+      function drawFlowLinks(links, skippedLinks, topPad) {
+        const canvasRect = elements.flowCanvas.getBoundingClientRect();
+        const width = elements.flowCanvas.scrollWidth;
+        const height = elements.flowCanvas.scrollHeight;
+        elements.flowWires.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        elements.flowWires.setAttribute("width", width);
+        elements.flowWires.setAttribute("height", height);
+        const skippedIndexes = new Map(skippedLinks.map((link, index) => [`${link.source.id}:${link.target.id}`, index]));
+        const paths = links.map(link => {
+          const sourceNode = elements.flowNodes.querySelector(`[data-block-id="${CSS.escape(link.source.id)}"]`);
+          const targetNode = elements.flowNodes.querySelector(`[data-block-id="${CSS.escape(link.target.id)}"]`);
+          if (!sourceNode || !targetNode) return "";
+          const sourceRect = sourceNode.getBoundingClientRect();
+          const targetRect = targetNode.getBoundingClientRect();
+          let startX;
+          let startY;
+          let endX;
+          let endY;
+          let path;
+
+          if (link.skipped) {
+            const lane = skippedIndexes.get(`${link.source.id}:${link.target.id}`);
+            const laneY = 16 + lane * 15;
+            startX = sourceRect.left + sourceRect.width / 2 - canvasRect.left;
+            startY = sourceRect.top - canvasRect.top;
+            endX = targetRect.left + targetRect.width / 2 - canvasRect.left;
+            endY = targetRect.top - canvasRect.top;
+            path = `M ${startX} ${startY} C ${startX} ${laneY + 8}, ${startX} ${laneY}, ${startX} ${laneY} L ${endX} ${laneY} C ${endX} ${laneY}, ${endX} ${laneY + 8}, ${endX} ${endY}`;
+          } else {
+            startX = sourceRect.right - canvasRect.left;
+            startY = sourceRect.top + sourceRect.height / 2 - canvasRect.top;
+            endX = targetRect.left - canvasRect.left;
+            endY = targetRect.top + targetRect.height / 2 - canvasRect.top;
+            const middleX = (startX + endX) / 2;
+            path = `M ${startX} ${startY} C ${middleX} ${startY}, ${middleX} ${endY}, ${endX} ${endY}`;
+          }
+          return `<path class="flow-wire${link.skipped ? " skipped" : ""}" d="${path}" marker-end="url(#flowArrow)"><title>${escapeHtml(link.source.name)} supplies inputs to ${escapeHtml(link.target.name)}</title></path>`;
+        }).join("");
+
+        elements.flowWires.innerHTML = `
+          <defs>
+            <marker id="flowArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#c8f169"></path>
+            </marker>
+          </defs>
+          ${paths}`;
+      }
+
+      function openForm() {
+        editingBlockId = null;
+        pendingInputs = [];
+        elements.form.reset();
+        elements.formGrid.hidden = false;
+        elements.formGrid.querySelectorAll("input").forEach(input => { input.disabled = false; });
+        elements.outputStart.disabled = false;
+        elements.outputStart.value = "1";
+        elements.outputEnd.value = "8";
+        elements.inputStart.value = "1";
+        elements.inputEnd.value = "8";
+        elements.error.textContent = "";
+        elements.formDescription.textContent = "Inputs can reference outputs from any earlier block.";
+        elements.formTitle.textContent = `Add block #${String(blocks.length + 1).padStart(2, "0")}`;
+        elements.saveButton.textContent = "Add block";
+        elements.topSaveButton.textContent = "Add block";
+        elements.inputsEditor.hidden = false;
+        setInputSources(blocks);
+        renderPendingInputs();
+        elements.form.hidden = false;
+        elements.form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        elements.name.focus({ preventScroll: true });
+      }
+
+      function editBlock(card) {
+        const block = blocks.find(item => item.id === card.dataset.blockId);
+        if (!block) return;
+        editingBlockId = block.id;
+        pendingInputs = block.inputs.map(input => ({ ...input }));
+        elements.form.reset();
+        elements.name.value = block.name;
+        elements.id.value = block.id;
+        elements.prefix.value = block.outputPrefix;
+        elements.outputStart.value = block.outputStart;
+        elements.outputEnd.value = block.outputEnd;
+        elements.formGrid.hidden = block.type === "finish";
+        elements.formGrid.querySelectorAll("input").forEach(input => { input.disabled = block.type === "finish"; });
+        elements.outputStart.disabled = block.type === "driver" || block.type === "finish";
+        elements.error.textContent = "";
+        elements.formTitle.textContent = block.type === "finish" ? "Edit finish variables" : `Edit block #${String(block.sequence).padStart(2, "0")}`;
+        elements.formDescription.textContent = block.type === "finish" ? "Choose variables to include in the overall result." : "Update this block's details and input variables.";
+        elements.saveButton.textContent = "Save changes";
+        elements.topSaveButton.textContent = "Save changes";
+        elements.inputsEditor.hidden = block.type === "driver";
+        const blockIndex = blocks.indexOf(block);
+        setInputSources(blocks.slice(0, blockIndex).filter(item => item.type !== "finish"));
+        renderPendingInputs();
+        elements.form.hidden = false;
+        elements.form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        elements.name.focus({ preventScroll: true });
+      }
+
+      function setInputSources(sources) {
+        sources = sources.filter(block => block.type !== "finish");
+        elements.inputSource.innerHTML = sources.map(block =>
+          `<option value="${escapeHtml(block.id)}">${escapeHtml(block.name)} · ${escapeHtml(formatRange(block.outputPrefix, block.outputStart, block.outputEnd))}</option>`
+        ).join("");
+        elements.inputSource.disabled = sources.length === 0;
+        if (sources.length === 0) return;
+        const source = sources[0];
+        elements.inputSource.value = source.id;
+        elements.inputStart.min = source.outputStart;
+        elements.inputEnd.min = source.outputStart;
+        elements.inputStart.max = source.outputEnd;
+        elements.inputEnd.max = source.outputEnd;
+        elements.inputStart.value = source.outputStart;
+        elements.inputEnd.value = source.outputEnd;
+      }
+
+      function getInputSources() {
+        if (!editingBlockId) return blocks.filter(block => block.type !== "finish");
+        const editingIndex = blocks.findIndex(block => block.id === editingBlockId);
+        return editingIndex < 0 ? [] : blocks.slice(0, editingIndex).filter(block => block.type !== "finish");
+      }
+
+      function renderPendingInputs() {
+        elements.pendingInputs.innerHTML = pendingInputs.map((input, index) => {
+          const source = blocks.find(block => block.id === input.sourceId);
+          const range = source ? formatRange(source.outputPrefix, input.start, input.end) : "?";
+          return `<span class="pending-chip">${escapeHtml(range)}<button type="button" data-pending-index="${index}" aria-label="Remove ${escapeHtml(range)} input">×</button></span>`;
+        }).join("");
+      }
+
+      function pruneFinishLapCounts(block) {
+        const availableVariables = new Set();
+        block.inputs.forEach(input => {
+          for (let seed = input.start; seed <= input.end; seed += 1) {
+            availableVariables.add(`${input.sourceId}:${seed}`);
+          }
+        });
+        Object.keys(block.lapCounts || {}).forEach(key => {
+          if (!availableVariables.has(key)) delete block.lapCounts[key];
+        });
+      }
+
+      function addInputRange(single = false) {
+        const source = getInputSources().find(block => block.id === elements.inputSource.value);
+        const start = Number(elements.inputStart.value);
+        const end = single ? start : Number(elements.inputEnd.value);
+        if (!source) return setError("Choose a previous block as the input source.");
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < source.outputStart || end > source.outputEnd || start > end) {
+          return setError(`Enter a range within ${formatRange(source.outputPrefix, source.outputStart, source.outputEnd)}.`);
+        }
+        const duplicate = pendingInputs.some(input => input.sourceId === source.id && input.start === start && input.end === end);
+        if (duplicate) return setError("That input range has already been added.");
+        pendingInputs.push({ sourceId: source.id, start, end });
+        elements.error.textContent = "";
+        renderPendingInputs();
+      }
+
+      function setError(message) {
+        elements.error.textContent = message;
+      }
+
+      function submitBlock(event) {
+        event.preventDefault();
+        const name = elements.name.value.trim();
+        const id = elements.id.value.trim().toUpperCase();
+        const prefix = elements.prefix.value.trim().toUpperCase();
+        const outputStart = Number(elements.outputStart.value);
+        const outputEnd = Number(elements.outputEnd.value);
+        const editingBlock = editingBlockId
+          ? blocks.find(block => block.id === editingBlockId)
+          : null;
+        const isDriverBlock = editingBlock && editingBlock.type === "driver";
+        const isFinishBlock = editingBlock && editingBlock.type === "finish";
+        if (isFinishBlock) {
+          if (pendingInputs.length === 0) return setError("Add at least one input range for the overall result.");
+          editingBlock.inputs = pendingInputs.map(input => ({ ...input }));
+          editingBlock.lapCounts = editingBlock.lapCounts || {};
+          pruneFinishLapCounts(editingBlock);
+          editingBlockId = null;
+          pendingInputs = [];
+          persist();
+          render();
+          elements.form.hidden = true;
+          showToast("Finish variables updated.");
+          return;
+        }
+        if (!name) return setError("Give this block a name.");
+        if (!/^[A-Z0-9]{2}$/.test(id)) return setError("Block ID must be exactly two letters or numbers.");
+        if (blocks.some(block => block !== editingBlock && block.id.toUpperCase() === id)) return setError("That block ID is already in use.");
+        if (!/^[A-Z0-9]{1,4}$/.test(prefix)) return setError("Output prefix must be 1–4 letters or numbers.");
+        if (!Number.isInteger(outputStart) || !Number.isInteger(outputEnd) || outputStart < 1 || outputEnd > 999 || outputStart > outputEnd) {
+          return setError("Enter a valid output range from 1 to 999.");
+        }
+        if (!isDriverBlock && pendingInputs.length === 0) return setError("Add at least one input range from an earlier block.");
+        const overlaps = blocks.some(block => block !== editingBlock && block.type !== "finish" && block.outputPrefix.toUpperCase() === prefix &&
+          outputStart <= block.outputEnd && outputEnd >= block.outputStart);
+        if (overlaps) return setError("That output range overlaps variables already in use. Choose another prefix or range.");
+
+        if (editingBlock) {
+          const hasInvalidDependentRange = blocks.some(block => block !== editingBlock &&
+            block.inputs.some(input => input.sourceId === editingBlock.id &&
+              (input.start < outputStart || input.end > outputEnd)));
+          if (hasInvalidDependentRange) {
+            return setError("A later block uses seeds outside this output range. Update its input ranges first.");
+          }
+          const oldId = editingBlock.id;
+          editingBlock.name = name;
+          editingBlock.id = id;
+          editingBlock.outputPrefix = prefix;
+          editingBlock.outputStart = outputStart;
+          editingBlock.outputEnd = outputEnd;
+          editingBlock.inputs = isDriverBlock ? [] : pendingInputs.map(input => ({ ...input }));
+          if (oldId !== id) {
+            blocks.forEach(block => {
+              block.inputs.forEach(input => {
+                if (input.sourceId === oldId) input.sourceId = id;
+              });
+              if (block.type === "finish" && block.lapCounts) {
+                const remappedLaps = {};
+                Object.keys(block.lapCounts).forEach(key => {
+                  remappedLaps[key.startsWith(`${oldId}:`) ? `${id}:${key.slice(oldId.length + 1)}` : key] = block.lapCounts[key];
+                });
+                block.lapCounts = remappedLaps;
+              }
+            });
+          }
+        } else {
+          const newBlock = {
+            sequence: blocks.length + 1,
+            name,
+            id,
+            outputPrefix: prefix,
+            outputStart,
+            outputEnd,
+            inputs: pendingInputs.map(input => ({ ...input })),
+            notes: "",
+            type: "stage",
+            formatType: BLOCK_FORMATS[0]
+          };
+          const finishIndex = blocks.findIndex(block => block.type === "finish");
+          if (finishIndex === -1) blocks.push(newBlock);
+          else blocks.splice(finishIndex, 0, newBlock);
+        }
+        blocks.forEach((block, index) => { block.sequence = index + 1; });
+        const wasEditing = Boolean(editingBlock);
+        editingBlockId = null;
+        pendingInputs = [];
+        persist();
+        render();
+        elements.form.hidden = true;
+        showToast(wasEditing ? `${name} updated.` : `${name} added to the race flow.`);
+      }
+
+      function addFinishBlock() {
+        if (blocks.some(block => block.type === "finish")) return;
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        let id = blocks.some(block => block.id === "FN") ? "" : "FN";
+        for (let first = 0; first < alphabet.length && !id; first += 1) {
+          for (let second = 0; second < alphabet.length; second += 1) {
+            const candidate = alphabet[first] + alphabet[second];
+            if (!blocks.some(block => block.id === candidate)) {
+              id = candidate;
+              break;
+            }
+          }
+        }
+        if (!id) return showToast("No available two-character block ID for the Finish block.");
+        blocks.push({
+          sequence: blocks.length + 1,
+          name: "Finish",
+          id,
+          outputPrefix: "FIN",
+          outputStart: 1,
+          outputEnd: 1,
+          inputs: [],
+          notes: "",
+          type: "finish",
+          sortMode: "range",
+          lapCounts: {},
+          collapsed: false
+        });
+        persist();
+        render();
+        showToast("Finish block added.");
+      }
+
+      function changeDriverCount(card) {
+        const input = card.querySelector("#driverSeedCount");
+        const count = Number(input.value);
+        if (!Number.isInteger(count) || count < 1 || count > 999) {
+          showToast("Driver seed count must be between 1 and 999.");
+          input.value = blocks[0].outputEnd;
+          return;
+        }
+        const hasOutOfRangeInput = blocks.slice(1).some(block =>
+          block.inputs.some(range => range.sourceId === blocks[0].id && range.end > count)
+        );
+        if (hasOutOfRangeInput) {
+          showToast("A later block uses seeds above that count. Update its input ranges first.");
+          input.value = blocks[0].outputEnd;
+          return;
+        }
+        blocks[0].outputEnd = count;
+        persist();
+        render();
+        showToast("Driver list updated.");
+      }
+
+      function moveBlock(card, direction) {
+        const index = blocks.findIndex(block => block.id === card.dataset.blockId);
+        if (index <= 0) return;
+        const targetIndex = direction === "up" ? index - 1 : index + 1;
+        if (targetIndex <= 0 || targetIndex >= blocks.length) return;
+        if (blocks[targetIndex].type === "finish") return;
+
+        const movedBlock = blocks[index];
+        const reordered = [...blocks];
+        [reordered[index], reordered[targetIndex]] = [reordered[targetIndex], reordered[index]];
+        const positions = new Map(reordered.map((block, blockIndex) => [block.id, blockIndex]));
+        const invalidBlock = reordered.find((block, blockIndex) =>
+          block.inputs.some(input => {
+            const sourceIndex = positions.get(input.sourceId);
+            return sourceIndex === undefined || sourceIndex >= blockIndex;
+          })
+        );
+        if (invalidBlock) {
+          const invalidInput = invalidBlock.inputs.find(input => positions.get(input.sourceId) >= positions.get(invalidBlock.id));
+          const source = invalidInput && blocks.find(block => block.id === invalidInput.sourceId);
+          showToast(`Cannot reorder: ${invalidBlock.name} needs ${source ? source.name : "an earlier block"} first.`);
+          return;
+        }
+
+        blocks = reordered;
+        blocks.forEach((block, blockIndex) => { block.sequence = blockIndex + 1; });
+        persist();
+        render();
+        showToast(`${movedBlock.name} moved to block #${String(targetIndex + 1).padStart(2, "0")}.`);
+      }
+
+      function deleteBlock(card) {
+        const block = blocks.find(item => item.id === card.dataset.blockId);
+        if (!block) return;
+        if (blocks.some(item => item.inputs.some(input => input.sourceId === block.id))) {
+          showToast("Remove this block's inputs from later stages before deleting it.");
+          return;
+        }
+        blocks = blocks.filter(item => item.id !== block.id);
+        blocks.forEach((item, index) => { item.sequence = index + 1; });
+        persist();
+        render();
+        showToast(`${block.name} removed.`);
+      }
+
+      function removeInput(card, index) {
+        const block = blocks.find(item => item.id === card.dataset.blockId);
+        if (!block || !block.inputs[index]) return;
+        if (block.type === "finish" && block.inputs.length === 1) {
+          return showToast("The Finish block needs at least one input range.");
+        }
+        block.inputs.splice(index, 1);
+        if (block.type === "finish") pruneFinishLapCounts(block);
+        persist();
+        render();
+      }
+
+      function validateImportedPlan(plan) {
+        if (!plan || plan.app !== "Race Manager" || plan.version !== 1 || !Array.isArray(plan.blocks) || plan.blocks.length === 0) {
+          throw new Error("Choose a version 1 Race Manager JSON export.");
+        }
+        if (plan.planName !== undefined && typeof plan.planName !== "string") {
+          throw new Error("The plan name in this file is invalid.");
+        }
+        const importedName = typeof plan.planName === "string" ? plan.planName.trim() : DEFAULT_PLAN_NAME;
+        if (importedName.length > 80) throw new Error("Plan name must be 80 characters or fewer.");
+
+        const imported = [];
+        const ids = new Set();
+        const outputs = [];
+        plan.blocks.forEach((sourceBlock, index) => {
+          if (!sourceBlock || typeof sourceBlock !== "object" || Array.isArray(sourceBlock)) {
+            throw new Error(`Block ${index + 1} is not valid.`);
+          }
+          const name = typeof sourceBlock.name === "string" ? sourceBlock.name.trim() : "";
+          const id = typeof sourceBlock.id === "string" ? sourceBlock.id.trim().toUpperCase() : "";
+          const outputPrefix = typeof sourceBlock.outputPrefix === "string" ? sourceBlock.outputPrefix.trim().toUpperCase() : "";
+          const outputStart = sourceBlock.outputStart;
+          const outputEnd = sourceBlock.outputEnd;
+          const inputs = sourceBlock.inputs;
+          const notes = sourceBlock.notes === undefined ? "" : sourceBlock.notes;
+          const type = index === 0 ? "driver" : sourceBlock.type === "finish" ? "finish" : "stage";
+
+          if (!name || name.length > 40) throw new Error(`Block ${index + 1} needs a name up to 40 characters.`);
+          if (!/^[A-Z0-9]{2}$/.test(id) || ids.has(id)) throw new Error(`Block ${index + 1} has an invalid or duplicate ID.`);
+          if (!/^[A-Z0-9]{1,4}$/.test(outputPrefix)) throw new Error(`Block ${index + 1} has an invalid output prefix.`);
+          if (!Number.isInteger(outputStart) || !Number.isInteger(outputEnd) || outputStart < 1 || outputEnd > 999 || outputStart > outputEnd) {
+            throw new Error(`Block ${index + 1} has an invalid output range.`);
+          }
+          if (typeof notes !== "string" || notes.length > 10000) throw new Error(`Block ${index + 1} has invalid notes.`);
+          if (!Array.isArray(inputs)) throw new Error(`Block ${index + 1} has invalid input variables.`);
+          if (index === 0 && (sourceBlock.type !== "driver" || inputs.length !== 0)) {
+            throw new Error("The first block must be a Driver List with no inputs.");
+          }
+          if (index > 0 && type === "stage" && (sourceBlock.type !== "stage" || inputs.length === 0)) {
+            throw new Error(`Block ${index + 1} must be a stage with at least one input range.`);
+          }
+          if (type === "finish" && index !== plan.blocks.length - 1) {
+            throw new Error("The Finish block must be the final block.");
+          }
+          if (type !== "finish" && outputs.some(output => output.prefix === outputPrefix && outputStart <= output.end && outputEnd >= output.start)) {
+            throw new Error(`Block ${index + 1} has an output range that overlaps an existing variable.`);
+          }
+
+          const cleanInputs = [];
+          const inputRanges = new Set();
+          inputs.forEach(input => {
+            if (!input || typeof input !== "object" || Array.isArray(input)) {
+              throw new Error(`Block ${index + 1} has an invalid input range.`);
+            }
+            const sourceId = typeof input.sourceId === "string" ? input.sourceId.trim().toUpperCase() : "";
+            const source = imported.find(block => block.id === sourceId);
+            if (!source || source.type === "finish") throw new Error(`Block ${index + 1} refers to a missing or later block.`);
+            if (!Number.isInteger(input.start) || !Number.isInteger(input.end) ||
+              input.start < source.outputStart || input.end > source.outputEnd || input.start > input.end) {
+              throw new Error(`Block ${index + 1} has an input range outside ${source.id}'s output.`);
+            }
+            const rangeKey = `${sourceId}:${input.start}:${input.end}`;
+            if (inputRanges.has(rangeKey)) throw new Error(`Block ${index + 1} repeats an input range.`);
+            inputRanges.add(rangeKey);
+            cleanInputs.push({ sourceId, start: input.start, end: input.end });
+          });
+
+          let sortMode = "range";
+          let lapCounts = {};
+          let formatType = BLOCK_FORMATS[0];
+          let collapsed = false;
+          if (type === "stage") {
+            formatType = sourceBlock.formatType === undefined ? BLOCK_FORMATS[0] : sourceBlock.formatType;
+            if (!BLOCK_FORMATS.includes(formatType)) throw new Error(`Block ${index + 1} has an invalid format.`);
+          }
+          if (type === "finish") {
+            sortMode = sourceBlock.sortMode === undefined ? "range" : sourceBlock.sortMode;
+            if (!["laps", "alpha", "range"].includes(sortMode)) throw new Error("The Finish block has an invalid sort mode.");
+            if (sourceBlock.collapsed !== undefined && typeof sourceBlock.collapsed !== "boolean") {
+              throw new Error("The Finish block has an invalid collapsed state.");
+            }
+            collapsed = sourceBlock.collapsed === true;
+            const sourceLapCounts = sourceBlock.lapCounts === undefined ? {} : sourceBlock.lapCounts;
+            if (!sourceLapCounts || typeof sourceLapCounts !== "object" || Array.isArray(sourceLapCounts)) {
+              throw new Error("The Finish block has invalid lap counts.");
+            }
+            const availableVariables = new Set();
+            cleanInputs.forEach(input => {
+              const source = imported.find(block => block.id === input.sourceId);
+              for (let seed = input.start; seed <= input.end; seed += 1) availableVariables.add(`${source.id}:${seed}`);
+            });
+            Object.keys(sourceLapCounts).forEach(key => {
+              const laps = sourceLapCounts[key];
+              if (!availableVariables.has(key) || !Number.isInteger(laps) || laps < 0) {
+                throw new Error("The Finish block has an invalid lap count.");
+              }
+              lapCounts[key] = laps;
+            });
+          }
+
+          ids.add(id);
+          if (type !== "finish") outputs.push({ prefix: outputPrefix, start: outputStart, end: outputEnd });
+          imported.push({
+            sequence: index + 1,
+            name,
+            id,
+            outputPrefix,
+            outputStart,
+            outputEnd,
+            inputs: cleanInputs,
+            notes,
+            type,
+            ...(type === "stage" ? { formatType } : type === "finish" ? { sortMode, lapCounts, collapsed } : {})
+          });
+        });
+        return { blocks: imported, planName: importedName || DEFAULT_PLAN_NAME };
+      }
+
+      async function importRace(file) {
+        if (file.size > 2 * 1024 * 1024) throw new Error("The selected file is larger than 2 MB.");
+        let plan;
+        try {
+          plan = JSON.parse(await file.text());
+        } catch (error) {
+          throw new Error("The selected file is not valid JSON.");
+        }
+        const imported = validateImportedPlan(plan);
+        const confirmation = `Import "${imported.planName}" from "${file.name}" and replace the current race with ${imported.blocks.length} ${imported.blocks.length === 1 ? "block" : "blocks"}?`;
+        if (!window.confirm(confirmation)) return;
+
+        blocks = imported.blocks;
+        planName = imported.planName;
+        elements.planName.value = planName;
+        pendingInputs = [];
+        elements.form.hidden = true;
+        const saved = persist();
+        render();
+        showToast(saved
+          ? `Imported "${planName}" with ${imported.blocks.length} ${imported.blocks.length === 1 ? "block" : "blocks"}.`
+          : "Race imported for this session, but could not be saved to this browser.");
+      }
+
+      function exportPlan() {
+        const name = planName.trim() || DEFAULT_PLAN_NAME;
+        const data = JSON.stringify({ app: "Race Manager", version: 1, planName: name, exportedAt: new Date().toISOString(), blocks }, null, 2);
+        const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        const filename = name
+          .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "")
+          .replace(/\s+/g, "-")
+          .replace(/-+/g, "-")
+          .replace(/^\.+|\.+$/g, "")
+          .slice(0, 80);
+        link.download = `${filename || "race-plan"}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast("Race plan exported.");
+      }
+
+      function showToast(message) {
+        elements.toast.textContent = message;
+        elements.toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { elements.toast.hidden = true; }, 3200);
+      }
+
+      function updateNotesCount() {
+        elements.notesCount.textContent = `${elements.notesText.value.length} / 10000`;
+      }
+
+      function openBlockNotes(blockId) {
+        const block = blocks.find(item => item.id === blockId);
+        if (!block) return showToast("This block is no longer available.");
+        notesEditingBlockId = block.id;
+        elements.notesTitle.textContent = `${block.name} notes`;
+        elements.notesSubtitle.textContent = block.type === "finish"
+          ? `Block ${String(block.sequence).padStart(2, "0")} · ${block.id} · Overall result`
+          : `Block ${String(block.sequence).padStart(2, "0")} · ${block.id} · ${formatRange(block.outputPrefix, block.outputStart, block.outputEnd)}`;
+        elements.notesText.value = block.notes || "";
+        updateNotesCount();
+        elements.notesDialog.showModal();
+        elements.notesText.focus();
+      }
+
+      function saveBlockNotes(event) {
+        event.preventDefault();
+        const block = blocks.find(item => item.id === notesEditingBlockId);
+        if (!block) {
+          elements.notesDialog.close();
+          return showToast("This block is no longer available.");
+        }
+        block.notes = elements.notesText.value;
+        const saved = persist();
+        render();
+        elements.notesDialog.close();
+        notesEditingBlockId = null;
+        showToast(saved ? `Notes saved for ${block.name}.` : "Notes updated for this session, but could not be saved.");
+      }
+
+      function createNewPlan() {
+        const driver = blocks[0];
+        const isDefaultPlan = planName === DEFAULT_PLAN_NAME && blocks.length === 1 &&
+          driver.type === "driver" && driver.name === "Driver List" && driver.id === "DL" &&
+          driver.outputPrefix === "DL" && driver.outputStart === 1 && driver.outputEnd === 16 &&
+          driver.inputs.length === 0 && !(driver.notes || "").trim();
+        if (!isDefaultPlan && !window.confirm("Start a new plan? The current race will be replaced.")) return;
+
+        blocks = structuredClone(initialBlocks);
+        planName = DEFAULT_PLAN_NAME;
+        pendingInputs = [];
+        editingBlockId = null;
+        notesEditingBlockId = null;
+        elements.planName.value = planName;
+        elements.form.hidden = true;
+        if (elements.notesDialog.open) elements.notesDialog.close();
+        elements.blocksList.hidden = false;
+        elements.flowChart.hidden = true;
+        elements.flowButton.setAttribute("aria-pressed", "false");
+        elements.flowButtonText.textContent = "Show flow chart";
+        const saved = persist();
+        render();
+        showToast(saved ? "New plan created." : "New plan created for this session, but could not be saved.");
+      }
+
+      document.getElementById("addBlockButton").addEventListener("click", openForm);
+      elements.addFinishButton.addEventListener("click", addFinishBlock);
+      elements.newPlanButton.addEventListener("click", createNewPlan);
+      elements.flowButton.addEventListener("click", () => {
+        const showFlow = elements.flowChart.hidden;
+        elements.flowChart.hidden = !showFlow;
+        elements.blocksList.hidden = showFlow;
+        elements.flowButton.setAttribute("aria-pressed", String(showFlow));
+        elements.flowButtonText.textContent = showFlow ? "Show list" : "Show flow chart";
+        elements.sequenceHint.textContent = showFlow
+          ? "Arrows show input dependencies"
+          : `${blocks.length} ${blocks.length === 1 ? "block" : "blocks"} · run from top to bottom`;
+        if (showFlow) renderFlowChart();
+      });
+      document.getElementById("closeFormButton").addEventListener("click", () => { elements.form.hidden = true; });
+      document.getElementById("addInputButton").addEventListener("click", () => addInputRange());
+      document.getElementById("addSingleInputButton").addEventListener("click", () => addInputRange(true));
+      document.getElementById("importButton").addEventListener("click", () => elements.importFile.click());
+      elements.importFile.addEventListener("change", async () => {
+        const file = elements.importFile.files[0];
+        if (!file) return;
+        try {
+          await importRace(file);
+        } catch (error) {
+          showToast(`Import failed: ${error instanceof Error ? error.message : "The file could not be read."}`);
+        } finally {
+          elements.importFile.value = "";
+        }
+      });
+      document.getElementById("exportButton").addEventListener("click", exportPlan);
+      elements.form.addEventListener("submit", submitBlock);
+      elements.notesForm.addEventListener("submit", saveBlockNotes);
+      elements.notesText.addEventListener("input", updateNotesCount);
+      document.getElementById("closeNotesButton").addEventListener("click", () => elements.notesDialog.close());
+      document.getElementById("cancelNotesButton").addEventListener("click", () => elements.notesDialog.close());
+      elements.notesDialog.addEventListener("click", event => {
+        if (event.target === elements.notesDialog) elements.notesDialog.close();
+      });
+      elements.planName.addEventListener("input", () => {
+        planName = elements.planName.value;
+        persist();
+      });
+      elements.id.addEventListener("input", () => { elements.id.value = elements.id.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2); });
+      elements.prefix.addEventListener("input", () => { elements.prefix.value = elements.prefix.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4); });
+      elements.inputSource.addEventListener("change", () => {
+        const source = blocks.find(block => block.id === elements.inputSource.value);
+        if (!source) return;
+        elements.inputStart.min = source.outputStart;
+        elements.inputEnd.min = source.outputStart;
+        elements.inputStart.max = source.outputEnd;
+        elements.inputEnd.max = source.outputEnd;
+        elements.inputStart.value = source.outputStart;
+        elements.inputEnd.value = source.outputEnd;
+      });
+
+      elements.blocksList.addEventListener("click", event => {
+        const card = event.target.closest(".block-card");
+        if (!card) return;
+        if (event.target.closest("[data-edit-notes]")) return openBlockNotes(card.dataset.blockId);
+        if (event.target.closest("[data-save-driver]")) return changeDriverCount(card);
+        if (event.target.closest("[data-toggle-finish-collapse]")) {
+          const block = blocks.find(item => item.id === card.dataset.blockId);
+          if (!block || block.type !== "finish") return;
+          block.collapsed = !block.collapsed;
+          persist();
+          render();
+          return;
+        }
+        const moveButton = event.target.closest("[data-move-block]");
+        if (moveButton) return moveBlock(card, moveButton.dataset.moveBlock);
+        if (event.target.closest("[data-edit-block]")) return editBlock(card);
+        if (event.target.closest("[data-delete-block]")) return deleteBlock(card);
+        const removeButton = event.target.closest("[data-remove-input]");
+        if (removeButton) removeInput(card, Number(removeButton.dataset.removeInput));
+      });
+      elements.blocksList.addEventListener("change", event => {
+        const card = event.target.closest(".block-card");
+        if (!card) return;
+        const block = blocks.find(item => item.id === card.dataset.blockId);
+        if (!block) return;
+        if (event.target.matches("[data-block-format]")) {
+          if (block.type !== "stage" || !BLOCK_FORMATS.includes(event.target.value)) {
+            showToast("Choose a valid block format.");
+            render();
+            return;
+          }
+          block.formatType = event.target.value;
+          persist();
+          return;
+        }
+        if (block.type !== "finish") return;
+        if (event.target.matches("[data-finish-sort]")) {
+          if (!["laps", "alpha", "range"].includes(event.target.value)) {
+            showToast("Choose Laps, A-Z, or Range order.");
+            render();
+            return;
+          }
+          block.sortMode = event.target.value;
+          persist();
+          render();
+          return;
+        }
+        if (!event.target.matches("[data-finish-laps]")) return;
+        const key = event.target.dataset.finishLaps;
+        const value = event.target.value.trim();
+        if (!value) {
+          delete block.lapCounts[key];
+        } else {
+          const laps = Number(value);
+          if (!Number.isInteger(laps) || laps < 0) {
+            showToast("Laps must be a whole number of zero or more.");
+            render();
+            return;
+          }
+          block.lapCounts[key] = laps;
+        }
+        persist();
+        render();
+      });
+
+      elements.flowNodes.addEventListener("click", event => {
+        const node = event.target.closest(".flow-node");
+        if (node && event.target.closest("[data-edit-notes]")) openBlockNotes(node.dataset.blockId);
+      });
+
+      elements.pendingInputs.addEventListener("click", event => {
+        const button = event.target.closest("[data-pending-index]");
+        if (!button) return;
+        pendingInputs.splice(Number(button.dataset.pendingIndex), 1);
+        renderPendingInputs();
+      });
+
+      persist();
+      render();
+    })();
+  </script>
+</body>
+</html>
