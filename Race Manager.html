@@ -119,6 +119,7 @@
     .flow-node-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .flow-sequence { color: #84918b; font: 750 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .1em; }
     .flow-node h3 { margin: 7px 0 12px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.25; }
+    .flow-format { margin: -5px 0 11px; color: #c8f169; font-size: 10px; font-weight: 650; }
     .flow-content-label { margin-bottom: 5px; color: #879691; font-size: 9px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
     .flow-inputs { display: grid; gap: 7px; }
     .flow-source { display: grid; gap: 3px; }
@@ -136,16 +137,20 @@
     .finish-results-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 12px; }
     .finish-results-head h4 { margin: 0; font-size: 13px; }
     .finish-results-controls { display: flex; align-items: center; gap: 8px; }
-    .finish-sort { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; }
-    .finish-sort select { width: auto; min-width: 140px; min-height: 34px; margin: 0; }
+    .finish-range-heading-content { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #b7c2bd; font-size: 11px; }
+    .finish-range-sort { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+    .finish-range-sort select { width: auto; min-width: 110px; min-height: 32px; margin: 0; }
     .finish-table-wrap { overflow-x: auto; }
     .finish-table-wrap[hidden] { display: none; }
-    .finish-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .finish-table { width: 100%; min-width: 520px; border-collapse: collapse; text-align: left; }
     .finish-table th { padding: 7px 10px; color: #879691; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
     .finish-table td { padding: 5px 10px; border-top: 1px solid #ffffff0c; font-size: 12px; }
+    .finish-range-heading td { padding: 9px 10px; background: #ffffff06; }
+    .finish-range-heading small { color: #83918b; font-size: 11px; }
     .finish-place { width: 64px; color: var(--muted); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
     .finish-variable { color: #d2e9b0; font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .finish-laps-input { width: 100px !important; min-height: 32px !important; margin: 0 !important; }
+    .finish-laps-input, .finish-time-input { width: 100px !important; min-height: 32px !important; margin: 0 !important; }
+    .finish-time-input { width: 125px !important; }
     .finish-empty { padding: 13px 10px !important; color: var(--muted); }
     .notes-dialog {
       width: min(560px, calc(100vw - 32px)); max-width: none; padding: 0;
@@ -530,8 +535,12 @@
                   formatType: BLOCK_FORMATS.includes(block.formatType) ? block.formatType : BLOCK_FORMATS[0]
                 } : {}),
                 ...(type === "finish" ? {
-                  sortMode: ["laps", "alpha", "range"].includes(block.sortMode) ? block.sortMode : "range",
+                  inputs: (Array.isArray(block.inputs) ? block.inputs : []).map(input => ({
+                    ...input,
+                    sortBy: ["laps", "time", "order"].includes(input.sortBy) ? input.sortBy : "order"
+                  })),
                   lapCounts: block.lapCounts && typeof block.lapCounts === "object" && !Array.isArray(block.lapCounts) ? block.lapCounts : {},
+                  times: block.times && typeof block.times === "object" && !Array.isArray(block.times) ? block.times : {},
                   collapsed: block.collapsed === true
                 } : {})
               };
@@ -579,67 +588,116 @@
         return start === end ? `${prefix}.${start}` : `${prefix}.${start}–${prefix}.${end}`;
       }
 
+      function parseRaceTime(value) {
+        if (typeof value !== "string" || !value.trim()) return null;
+        const parts = value.trim().split(":");
+        if (parts.length !== 2 && parts.length !== 3) return NaN;
+        const secondsPattern = /^(?:[0-5]\d)(?:\.(\d{1,3}))?$/;
+        const minutesPattern = /^(?:[0-5]\d)$/;
+        let hours = 0;
+        let minutes;
+        let secondsText;
+        if (parts.length === 2) {
+          if (!/^\d+$/.test(parts[0])) return NaN;
+          minutes = Number(parts[0]);
+          secondsText = parts[1];
+        } else {
+          if (!/^\d+$/.test(parts[0]) || !minutesPattern.test(parts[1])) return NaN;
+          hours = Number(parts[0]);
+          minutes = Number(parts[1]);
+          secondsText = parts[2];
+        }
+        const secondsMatch = secondsText.match(secondsPattern);
+        if (!secondsMatch) return NaN;
+        const seconds = Number(secondsText);
+        return ((hours * 60 + minutes) * 60 + seconds) * 1000;
+      }
+
       function getFinishResults(block) {
-        const results = [];
         const seen = new Set();
-        block.inputs.forEach(input => {
+        return block.inputs.map((input, rangeIndex) => {
           const source = blocks.find(item => item.id === input.sourceId);
-          if (!source) return;
+          if (!source) return null;
+          const rangeResults = [];
           for (let seed = input.start; seed <= input.end; seed += 1) {
             const key = `${source.id}:${seed}`;
             if (seen.has(key)) continue;
             seen.add(key);
             const savedLaps = block.lapCounts && block.lapCounts[key];
-            results.push({
+            rangeResults.push({
               key,
               variable: `${source.outputPrefix}.${seed}`,
               laps: savedLaps === "" || savedLaps === null || savedLaps === undefined || !Number.isFinite(Number(savedLaps))
                 ? null
                 : Number(savedLaps),
-              order: results.length
+              time: block.times && typeof block.times[key] === "string" ? block.times[key] : "",
+              order: seed
             });
           }
-        });
-        if (block.sortMode === "alpha") {
-          results.sort((left, right) => left.variable.localeCompare(right.variable, undefined, { numeric: true }) || left.order - right.order);
-        } else if (block.sortMode === "laps") {
-          results.sort((left, right) => {
-            if (left.laps === null && right.laps !== null) return 1;
-            if (left.laps !== null && right.laps === null) return -1;
-            return (right.laps || 0) - (left.laps || 0) || left.order - right.order;
-          });
-        }
-        return results;
+          const sortBy = ["laps", "time", "order"].includes(input.sortBy) ? input.sortBy : "order";
+          if (sortBy === "laps") {
+            rangeResults.sort((left, right) => {
+              if (left.laps === null && right.laps !== null) return 1;
+              if (left.laps !== null && right.laps === null) return -1;
+              return (right.laps || 0) - (left.laps || 0) || left.order - right.order;
+            });
+          } else if (sortBy === "time") {
+            rangeResults.sort((left, right) => {
+              const leftTime = parseRaceTime(left.time);
+              const rightTime = parseRaceTime(right.time);
+              if (leftTime === null && rightTime !== null) return 1;
+              if (leftTime !== null && rightTime === null) return -1;
+              return (leftTime || 0) - (rightTime || 0) || left.order - right.order;
+            });
+          }
+          return { input, rangeIndex, source, sortBy, results: rangeResults };
+        }).filter(Boolean);
       }
 
       function renderFinishResults(block) {
-        const results = getFinishResults(block);
-        const rows = results.length
-          ? results.map((result, index) => `
-            <tr>
-              <td>${index + 1}</td>
-              <td>${escapeHtml(result.variable)}</td>
-              <td><input class="finish-laps-input" type="number" min="0" step="1" value="${result.laps === null ? "" : result.laps}" data-finish-laps="${escapeHtml(result.key)}" aria-label="Laps for ${escapeHtml(result.variable)}"></td>
-            </tr>`).join("")
-          : '<tr><td colspan="3" class="finish-empty">Add input variables to show the overall result.</td></tr>';
+        const groups = getFinishResults(block);
+        let place = 0;
+        const rows = groups.length
+          ? groups.map(group => {
+            const rangeLabel = formatRange(group.source.outputPrefix, group.input.start, group.input.end);
+            const resultRows = group.results.map(result => {
+              place += 1;
+              return `
+                <tr>
+                  <td>${place}</td>
+                  <td>${escapeHtml(result.variable)}</td>
+                  <td><input class="finish-laps-input" type="number" min="0" step="1" value="${result.laps === null ? "" : result.laps}" data-finish-laps="${escapeHtml(result.key)}" aria-label="Laps for ${escapeHtml(result.variable)}"></td>
+                  <td><input class="finish-time-input" type="text" maxlength="16" placeholder="m:ss.mmm" value="${escapeHtml(result.time)}" data-finish-time="${escapeHtml(result.key)}" aria-label="Time for ${escapeHtml(result.variable)}"></td>
+                </tr>`;
+            }).join("");
+            return `
+              <tr class="finish-range-heading">
+                <td colspan="4">
+                  <div class="finish-range-heading-content">
+                    <span>${escapeHtml(rangeLabel)}${group.source ? ` <small>from ${escapeHtml(group.source.name)}</small>` : ""}</span>
+                    <label class="finish-range-sort">Sort by
+                      <select data-finish-range-sort="${group.rangeIndex}" aria-label="Sort ${escapeHtml(rangeLabel)} by">
+                        <option value="laps"${group.sortBy === "laps" ? " selected" : ""}>Laps</option>
+                        <option value="time"${group.sortBy === "time" ? " selected" : ""}>Time</option>
+                        <option value="order"${group.sortBy === "order" ? " selected" : ""}>Order</option>
+                      </select>
+                    </label>
+                  </div>
+                </td>
+              </tr>${resultRows}`;
+          }).join("")
+          : '<tr><td colspan="4" class="finish-empty">Add input variables to show the overall result.</td></tr>';
         return `
           <div class="finish-results">
             <div class="finish-results-head">
               <h4>Overall result</h4>
               <div class="finish-results-controls">
-                <label class="finish-sort">Sort by
-                  <select data-finish-sort aria-label="Sort overall result">
-                    <option value="laps"${block.sortMode === "laps" ? " selected" : ""}>Laps</option>
-                    <option value="alpha"${block.sortMode === "alpha" ? " selected" : ""}>A-Z</option>
-                    <option value="range"${block.sortMode === "range" ? " selected" : ""}>Range order</option>
-                  </select>
-                </label>
                 <button class="button small" type="button" data-toggle-finish-collapse aria-expanded="${!block.collapsed}" aria-controls="finish-results-${escapeHtml(block.id)}">${block.collapsed ? "Expand results" : "Collapse results"}</button>
               </div>
             </div>
             <div class="finish-table-wrap" id="finish-results-${escapeHtml(block.id)}"${block.collapsed ? " hidden" : ""}>
               <table class="finish-table">
-                <thead><tr><th>Place</th><th>Variable</th><th>Laps</th></tr></thead>
+                <thead><tr><th>Place</th><th>Variable</th><th>Laps</th><th>Time</th></tr></thead>
                 <tbody>${rows}</tbody>
               </table>
             </div>
@@ -772,6 +830,7 @@
               <button class="button small flow-notes-button" type="button" data-edit-notes aria-label="Open notes for ${escapeHtml(block.name)}">${block.notes && block.notes.trim() ? "Notes •" : "Notes"}</button>
             </div>
             <h3>${escapeHtml(block.name)}</h3>
+            ${block.type === "stage" ? `<div class="flow-format">${escapeHtml(block.formatType || BLOCK_FORMATS[0])}</div>` : ""}
             <div class="flow-content-label">Inputs</div>
             <div class="flow-inputs">${inputMarkup}</div>
             <div class="flow-output">
@@ -925,6 +984,9 @@
         Object.keys(block.lapCounts || {}).forEach(key => {
           if (!availableVariables.has(key)) delete block.lapCounts[key];
         });
+        Object.keys(block.times || {}).forEach(key => {
+          if (!availableVariables.has(key)) delete block.times[key];
+        });
       }
 
       function addInputRange(single = false) {
@@ -937,7 +999,8 @@
         }
         const duplicate = pendingInputs.some(input => input.sourceId === source.id && input.start === start && input.end === end);
         if (duplicate) return setError("That input range has already been added.");
-        pendingInputs.push({ sourceId: source.id, start, end });
+        const editingBlock = editingBlockId && blocks.find(block => block.id === editingBlockId);
+        pendingInputs.push({ sourceId: source.id, start, end, ...(editingBlock && editingBlock.type === "finish" ? { sortBy: "order" } : {}) });
         elements.error.textContent = "";
         renderPendingInputs();
       }
@@ -960,8 +1023,20 @@
         const isFinishBlock = editingBlock && editingBlock.type === "finish";
         if (isFinishBlock) {
           if (pendingInputs.length === 0) return setError("Add at least one input range for the overall result.");
-          editingBlock.inputs = pendingInputs.map(input => ({ ...input }));
+          const previousInputs = editingBlock.inputs;
+          editingBlock.inputs = pendingInputs.map(input => {
+            const previous = previousInputs.find(item =>
+              item.sourceId === input.sourceId && item.start === input.start && item.end === input.end
+            );
+            return {
+              ...input,
+              sortBy: ["laps", "time", "order"].includes(input.sortBy || (previous && previous.sortBy))
+                ? input.sortBy || previous.sortBy
+                : "order"
+            };
+          });
           editingBlock.lapCounts = editingBlock.lapCounts || {};
+          editingBlock.times = editingBlock.times || {};
           pruneFinishLapCounts(editingBlock);
           editingBlockId = null;
           pendingInputs = [];
@@ -1008,6 +1083,13 @@
                   remappedLaps[key.startsWith(`${oldId}:`) ? `${id}:${key.slice(oldId.length + 1)}` : key] = block.lapCounts[key];
                 });
                 block.lapCounts = remappedLaps;
+              }
+              if (block.type === "finish" && block.times) {
+                const remappedTimes = {};
+                Object.keys(block.times).forEach(key => {
+                  remappedTimes[key.startsWith(`${oldId}:`) ? `${id}:${key.slice(oldId.length + 1)}` : key] = block.times[key];
+                });
+                block.times = remappedTimes;
               }
             });
           }
@@ -1062,8 +1144,8 @@
           inputs: [],
           notes: "",
           type: "finish",
-          sortMode: "range",
           lapCounts: {},
+          times: {},
           collapsed: false
         });
         persist();
@@ -1213,11 +1295,18 @@
             const rangeKey = `${sourceId}:${input.start}:${input.end}`;
             if (inputRanges.has(rangeKey)) throw new Error(`Block ${index + 1} repeats an input range.`);
             inputRanges.add(rangeKey);
-            cleanInputs.push({ sourceId, start: input.start, end: input.end });
+            let sortBy;
+            if (type === "finish") {
+              sortBy = input.sortBy === undefined ? "order" : input.sortBy;
+              if (!["laps", "time", "order"].includes(sortBy)) {
+                throw new Error(`Finish range ${rangeKey} has an invalid sort option.`);
+              }
+            }
+            cleanInputs.push({ sourceId, start: input.start, end: input.end, ...(type === "finish" ? { sortBy } : {}) });
           });
 
-          let sortMode = "range";
           let lapCounts = {};
+          let times = {};
           let formatType = BLOCK_FORMATS[0];
           let collapsed = false;
           if (type === "stage") {
@@ -1225,8 +1314,6 @@
             if (!BLOCK_FORMATS.includes(formatType)) throw new Error(`Block ${index + 1} has an invalid format.`);
           }
           if (type === "finish") {
-            sortMode = sourceBlock.sortMode === undefined ? "range" : sourceBlock.sortMode;
-            if (!["laps", "alpha", "range"].includes(sortMode)) throw new Error("The Finish block has an invalid sort mode.");
             if (sourceBlock.collapsed !== undefined && typeof sourceBlock.collapsed !== "boolean") {
               throw new Error("The Finish block has an invalid collapsed state.");
             }
@@ -1234,6 +1321,10 @@
             const sourceLapCounts = sourceBlock.lapCounts === undefined ? {} : sourceBlock.lapCounts;
             if (!sourceLapCounts || typeof sourceLapCounts !== "object" || Array.isArray(sourceLapCounts)) {
               throw new Error("The Finish block has invalid lap counts.");
+            }
+            const sourceTimes = sourceBlock.times === undefined ? {} : sourceBlock.times;
+            if (!sourceTimes || typeof sourceTimes !== "object" || Array.isArray(sourceTimes)) {
+              throw new Error("The Finish block has invalid times.");
             }
             const availableVariables = new Set();
             cleanInputs.forEach(input => {
@@ -1246,6 +1337,13 @@
                 throw new Error("The Finish block has an invalid lap count.");
               }
               lapCounts[key] = laps;
+            });
+            Object.keys(sourceTimes).forEach(key => {
+              const time = sourceTimes[key];
+              if (!availableVariables.has(key) || typeof time !== "string" || parseRaceTime(time) === null || Number.isNaN(parseRaceTime(time))) {
+                throw new Error("The Finish block has an invalid time value.");
+              }
+              times[key] = time;
             });
           }
 
@@ -1261,7 +1359,7 @@
             inputs: cleanInputs,
             notes,
             type,
-            ...(type === "stage" ? { formatType } : type === "finish" ? { sortMode, lapCounts, collapsed } : {})
+            ...(type === "stage" ? { formatType } : type === "finish" ? { lapCounts, times, collapsed } : {})
           });
         });
         return { blocks: imported, planName: importedName || DEFAULT_PLAN_NAME };
@@ -1465,13 +1563,30 @@
           return;
         }
         if (block.type !== "finish") return;
-        if (event.target.matches("[data-finish-sort]")) {
-          if (!["laps", "alpha", "range"].includes(event.target.value)) {
-            showToast("Choose Laps, A-Z, or Range order.");
+        if (event.target.matches("[data-finish-range-sort]")) {
+          const input = block.inputs[Number(event.target.dataset.finishRangeSort)];
+          if (!input || !["laps", "time", "order"].includes(event.target.value)) {
+            showToast("Choose Laps, Time, or Order for this range.");
             render();
             return;
           }
-          block.sortMode = event.target.value;
+          input.sortBy = event.target.value;
+          persist();
+          render();
+          return;
+        }
+        if (event.target.matches("[data-finish-time]")) {
+          const key = event.target.dataset.finishTime;
+          const value = event.target.value.trim();
+          if (!value) {
+            delete block.times[key];
+          } else if (parseRaceTime(value) === null || Number.isNaN(parseRaceTime(value))) {
+            showToast("Enter time as m:ss.mmm or h:mm:ss.mmm.");
+            render();
+            return;
+          } else {
+            block.times[key] = value;
+          }
           persist();
           render();
           return;
@@ -1479,9 +1594,8 @@
         if (!event.target.matches("[data-finish-laps]")) return;
         const key = event.target.dataset.finishLaps;
         const value = event.target.value.trim();
-        if (!value) {
-          delete block.lapCounts[key];
-        } else {
+        if (!value) delete block.lapCounts[key];
+        else {
           const laps = Number(value);
           if (!Number.isInteger(laps) || laps < 0) {
             showToast("Laps must be a whole number of zero or more.");
