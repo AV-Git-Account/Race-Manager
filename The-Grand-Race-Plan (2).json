@@ -1,0 +1,248 @@
+{
+  "app": "Race Manager",
+  "version": 1,
+  "planName": "The Grand Race Plan",
+  "exportedAt": "2026-12-06T04:48:03.947Z",
+  "blocks": [
+    {
+      "sequence": 1,
+      "name": "Driver List",
+      "id": "DL",
+      "outputPrefix": "DL",
+      "outputStart": 1,
+      "outputEnd": 18,
+      "inputs": [],
+      "notes": "",
+      "type": "driver"
+    },
+    {
+      "sequence": 2,
+      "name": "Qualifying",
+      "id": "Q1",
+      "outputPrefix": "QF",
+      "outputStart": 1,
+      "outputEnd": 18,
+      "inputs": [
+        {
+          "sourceId": "DL",
+          "start": 1,
+          "end": 18
+        }
+      ],
+      "notes": "",
+      "type": "stage"
+    },
+    {
+      "sequence": 3,
+      "name": "RACE",
+      "id": "R1",
+      "outputPrefix": "RF",
+      "outputStart": 1,
+      "outputEnd": 18,
+      "inputs": [
+        {
+          "sourceId": "Q1",
+          "start": 1,
+          "end": 18
+        }
+      ],
+      "notes": "All drivers from Qualifying.",
+      "type": "stage"
+    },
+    {
+      "sequence": 4,
+      "name": "SEMI 2",
+      "id": "S2",
+      "outputPrefix": "SF2",
+      "outputStart": 1,
+      "outputEnd": 6,
+      "inputs": [
+        {
+          "sourceId": "Q1",
+          "start": 2,
+          "end": 2
+        },
+        {
+          "sourceId": "Q1",
+          "start": 4,
+          "end": 4
+        },
+        {
+          "sourceId": "Q1",
+          "start": 6,
+          "end": 6
+        },
+        {
+          "sourceId": "R1",
+          "start": 2,
+          "end": 2
+        },
+        {
+          "sourceId": "R1",
+          "start": 4,
+          "end": 4
+        },
+        {
+          "sourceId": "R1",
+          "start": 6,
+          "end": 6
+        }
+      ],
+      "notes": "2,4,6 from Quali and 2,4,6 from Race",
+      "type": "stage"
+    },
+    {
+      "sequence": 5,
+      "name": "SEMI 1",
+      "id": "S1",
+      "outputPrefix": "SF",
+      "outputStart": 1,
+      "outputEnd": 6,
+      "inputs": [
+        {
+          "sourceId": "Q1",
+          "start": 1,
+          "end": 1
+        },
+        {
+          "sourceId": "Q1",
+          "start": 3,
+          "end": 3
+        },
+        {
+          "sourceId": "Q1",
+          "start": 5,
+          "end": 5
+        },
+        {
+          "sourceId": "R1",
+          "start": 1,
+          "end": 1
+        },
+        {
+          "sourceId": "R1",
+          "start": 3,
+          "end": 3
+        },
+        {
+          "sourceId": "R1",
+          "start": 5,
+          "end": 5
+        }
+      ],
+      "notes": "1,3,5 from Quali and 1,3,5 from Race",
+      "type": "stage"
+    },
+    {
+      "sequence": 6,
+      "name": "RUNOFF FINAL",
+      "id": "RF",
+      "outputPrefix": "RF1",
+      "outputStart": 1,
+      "outputEnd": 6,
+      "inputs": [
+        {
+          "sourceId": "S1",
+          "start": 4,
+          "end": 4
+        },
+        {
+          "sourceId": "S2",
+          "start": 4,
+          "end": 4
+        },
+        {
+          "sourceId": "S1",
+          "start": 5,
+          "end": 5
+        },
+        {
+          "sourceId": "S2",
+          "start": 5,
+          "end": 5
+        },
+        {
+          "sourceId": "S1",
+          "start": 6,
+          "end": 6
+        },
+        {
+          "sourceId": "S2",
+          "start": 6,
+          "end": 6
+        }
+      ],
+      "notes": "",
+      "type": "stage"
+    },
+    {
+      "sequence": 7,
+      "name": "FINAL",
+      "id": "FI",
+      "outputPrefix": "FI",
+      "outputStart": 1,
+      "outputEnd": 6,
+      "inputs": [
+        {
+          "sourceId": "S1",
+          "start": 1,
+          "end": 1
+        },
+        {
+          "sourceId": "S2",
+          "start": 1,
+          "end": 1
+        },
+        {
+          "sourceId": "S1",
+          "start": 2,
+          "end": 2
+        },
+        {
+          "sourceId": "S2",
+          "start": 2,
+          "end": 2
+        },
+        {
+          "sourceId": "S1",
+          "start": 3,
+          "end": 3
+        },
+        {
+          "sourceId": "S2",
+          "start": 3,
+          "end": 3
+        }
+      ],
+      "notes": "",
+      "type": "stage"
+    },
+    {
+      "sequence": 8,
+      "name": "POWER HIT",
+      "id": "PH",
+      "outputPrefix": "PHF",
+      "outputStart": 1,
+      "outputEnd": 6,
+      "inputs": [
+        {
+          "sourceId": "R1",
+          "start": 7,
+          "end": 13
+        },
+        {
+          "sourceId": "FI",
+          "start": 1,
+          "end": 1
+        },
+        {
+          "sourceId": "RF",
+          "start": 1,
+          "end": 1
+        }
+      ],
+      "notes": "",
+      "type": "stage"
+    }
+  ]
+}
