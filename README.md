@@ -52,7 +52,7 @@ Select **Show flow chart** above the block list to see block dependencies, input
 
 Select **Add finish block** to add the overall result at the end of the sequence. Use **Edit variables** to add input ranges from earlier blocks.
 
-Each range has its own **Sort by** setting:
+Set **Sort by** for each range in the Finish block's **Edit variables** panel:
 
 - **Laps** sorts by lap count, highest first.
 - **Time** sorts by time, fastest first.
