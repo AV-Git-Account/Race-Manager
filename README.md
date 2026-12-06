@@ -48,6 +48,8 @@ Each regular stage has a format selector. Available formats are:
 
 Select **Show flow chart** above the block list to see block dependencies, input ranges, outputs, and stage formats. Select it again to return to the block list. The chart can scroll horizontally for longer plans.
 
+Select **Print** beside the view toggle to print the currently displayed block list or flowchart. Switch views before printing if you want to print the other layout, and choose portrait or landscape in the print dialog.
+
 ## Finish block
 
 Select **Add finish block** to add the overall result at the end of the sequence. Use **Edit variables** to add input ranges from earlier blocks.
@@ -58,7 +60,7 @@ Set **Sort by** for each range in the Finish block's **Edit variables** panel:
 - **Time** sorts by time, fastest first.
 - **Order** keeps the seeds in their original range order.
 
-Ranges remain grouped in the order they were added, and each range is sorted independently. Enter lap counts as non-negative whole numbers. Enter times as `m:ss` or `m:ss.mmm` (for example, `1:23.456`), or as `h:mm:ss` / `h:mm:ss.mmm` (for example, `1:02:03.456`). The Finish results can be collapsed or expanded with the button in the block.
+Ranges remain grouped in the order they were added, and each range is sorted independently. Enter lap counts as non-negative whole numbers. Enter times as `m:ss` or `m:ss.mmm` (for example, `1:23.456`), or as `h:mm:ss` / `h:mm:ss.mmm` (for example, `1:02:03.456`). The Finish results can be collapsed or expanded with the button in the block; printing the list respects that setting.
 
 ## Start a new plan, import, and export
 

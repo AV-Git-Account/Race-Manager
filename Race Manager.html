@@ -294,6 +294,61 @@
       .notes-actions { width: 100%; }
       .notes-actions .button { flex: 1; }
     }
+
+    @page { margin: 10mm; }
+    @media print {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+      :root {
+        color-scheme: light; --bg: #fff; --panel: #fff; --panel-raised: #fff;
+        --line: #bbb; --text: #111; --muted: #555;
+      }
+      body {
+        min-width: 0; background: #fff !important; color: #111 !important;
+        print-color-adjust: exact; -webkit-print-color-adjust: exact;
+      }
+      .app-shell { width: 100%; margin: 0; padding: 0; }
+      .topbar { margin-bottom: 20px; }
+      .top-actions, .hero-actions, .section-controls, .form-panel, .notes-dialog, .toast,
+      .block-tools, .driver-edit, .finish-results-controls, .footer-note { display: none !important; }
+      .hero { margin-bottom: 18px; }
+      h1 { font-size: 28pt; }
+      .plan-name-field input { border: 0; background: transparent; color: #111; font-weight: 700; }
+      .stats { gap: 8px; margin: 14px 0 20px; }
+      .stat { min-height: 0; padding: 9px 12px; border-color: #aaa; background: #fff; color: #111; }
+      .stat-label, .stat-unit, .sequence, .block-kind, .field-label,
+      .input-ref small, .variable-empty, .flow-sequence, .flow-source-name,
+      .flow-content-label, .flow-empty, .finish-place, .finish-range-heading small {
+        color: #555 !important;
+      }
+      .blocks[hidden], .flowchart-viewport[hidden] { display: none !important; }
+      .blocks { gap: 8px; }
+      .block-card, .flow-node {
+        border-color: #999; background: #fff !important; color: #111 !important;
+        box-shadow: none; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+      }
+      input, select { border-color: #aaa; background: #fff; color: #111; }
+      .block-main {
+        grid-template-columns: 40px minmax(160px, 1fr) minmax(240px, 1.3fr) minmax(190px, 1fr);
+        gap: 12px; padding: 12px 14px;
+      }
+      .block-id { border-color: #888; color: #222; }
+      .input-ref, .flow-range, .finish-variable { color: #222 !important; }
+      .variable-chip { border-color: #bbb; background: #f2f4ee; color: #111; }
+      .variable-chip.output { border-color: #c9b9a8; background: #f7f1e8; color: #5a331c; }
+      .flowchart-viewport { overflow: visible; background: #fff; }
+      .flow-node .flow-notes-button { visibility: hidden !important; opacity: 0 !important; }
+      .remove-input { display: none !important; }
+      .flow-format { color: #4b6a08; }
+      .flow-output-value { color: #5a331c; }
+      .flow-legend, .flowchart-description { color: #333; }
+      .finish-results { border-color: #bbb; color: #111; }
+      .finish-table-wrap { overflow: visible; }
+      .finish-table { min-width: 0; }
+      .finish-table th, .finish-table td { border-color: #bbb; color: #111; }
+      .finish-range-heading td { background: #eee; }
+      .finish-laps-input, .finish-time-input { border: 0 !important; background: transparent !important; color: #111 !important; }
+      thead { display: table-header-group; }
+    }
   </style>
 </head>
 <body>
@@ -353,6 +408,10 @@
         <h2 id="blocksHeading">Race blocks</h2>
         <div class="section-controls">
           <span class="section-meta" id="sequenceHint">Blocks run from top to bottom</span>
+          <button class="button small" id="printButton" type="button" aria-label="Print current race view" title="Print current view">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 6V3h8v3M6 14H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2m-8-3h8v6H6v-6Zm8-2h1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Print
+          </button>
           <button class="button small" id="toggleFlowButton" type="button" aria-pressed="false">
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="2.5" y="3" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><rect x="12.5" y="13" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M7.5 5h3a2 2 0 0 1 2 2v6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="m10.5 11 2 2 2-2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span id="flowButtonText">Show flow chart</span>
@@ -1496,6 +1555,7 @@
       document.getElementById("addBlockButton").addEventListener("click", openForm);
       elements.addFinishButton.addEventListener("click", addFinishBlock);
       elements.newPlanButton.addEventListener("click", createNewPlan);
+      document.getElementById("printButton").addEventListener("click", () => window.print());
       elements.flowButton.addEventListener("click", () => {
         const showFlow = elements.flowChart.hidden;
         elements.flowChart.hidden = !showFlow;
