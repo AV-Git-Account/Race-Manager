@@ -221,7 +221,7 @@
     .form-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 20px; }
     .form-heading h3 { margin: 0; font-size: 17px; }
     .form-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
-    .form-grid { display: grid; grid-template-columns: 1.3fr .55fr .7fr .55fr .55fr auto; align-items: end; gap: 12px; }
+    .form-grid { display: grid; grid-template-columns: 1.3fr .7fr; align-items: end; gap: 12px; }
     label { color: #b7c2bd; font-size: 11px; font-weight: 650; }
     input, select {
       display: block; width: 100%; min-height: 40px; margin-top: 7px; padding: 0 11px;
@@ -254,9 +254,6 @@
       .block-main > :nth-child(4) { grid-column: 3; }
       .block-main > :nth-child(5) { grid-column: 2 / -1; }
       .block-tools { justify-content: flex-start; }
-      .form-grid { grid-template-columns: 1fr 1fr 1fr; }
-      .form-grid .form-submit { grid-column: 1 / -1; }
-      .form-grid .form-submit .button { width: 100%; }
     }
     @media (max-width: 560px) {
       .app-shell { width: min(100% - 30px, 1120px); padding-top: 19px; }
@@ -400,7 +397,7 @@
     <section class="stats" aria-label="Race plan summary">
       <div class="stat"><div class="stat-label">Total blocks</div><div class="stat-value" id="blockCount">1 <span class="stat-unit">stage</span></div></div>
       <div class="stat"><div class="stat-label">Driver seeds</div><div class="stat-value" id="seedCount">16 <span class="stat-unit">in list</span></div></div>
-      <div class="stat"><div class="stat-label">Latest output</div><div class="stat-value" id="latestOutput">DL1–DL16</div></div>
+      <div class="stat"><div class="stat-label">Latest output</div><div class="stat-value" id="latestOutput">DL1.1–DL1.16</div></div>
     </section>
 
     <section aria-labelledby="blocksHeading">
@@ -444,19 +441,9 @@
         <label>Block name
           <input id="blockName" type="text" maxlength="40" placeholder="e.g. Qualifying" required>
         </label>
-        <label>Block ID
-          <input id="blockId" type="text" maxlength="2" placeholder="QF" required autocomplete="off">
+        <label>Block ID / output prefix
+          <input id="blockId" type="text" maxlength="3" pattern="[A-Za-z]{2}[0-9]" title="Enter two letters followed by a digit, such as QF1." placeholder="QF1" required autocomplete="off">
         </label>
-        <label>Output prefix
-          <input id="outputPrefix" type="text" maxlength="4" placeholder="Q1" required autocomplete="off">
-        </label>
-        <label>Output start
-          <input id="outputStart" type="number" min="1" max="999" value="1" required>
-        </label>
-        <label>Output end
-          <input id="outputEnd" type="number" min="1" max="999" value="8" required>
-        </label>
-        <div class="form-submit"><button class="button primary" id="topSaveBlockButton" type="submit">Add block</button></div>
       </div>
       <div class="inputs-editor" id="inputsEditor">
         <p class="inputs-title">Input variables <span class="helper">(add one or more ranges)</span></p>
@@ -474,10 +461,12 @@
           <button class="button small" id="addInputButton" type="button">Add range</button>
         </div>
         <div class="input-pending" id="pendingInputs" aria-live="polite"></div>
+        <p class="helper" id="inputCount" aria-live="polite">Input count: 0</p>
       </div>
+      <p class="helper" id="outputRangePreview" aria-live="polite"></p>
       <p class="form-error" id="formError" role="alert"></p>
       <div class="form-footer">
-        <span class="helper">IDs are two letters or numbers and must be unique.</span>
+        <span class="helper">Use two letters followed by a digit (for example, QF1). IDs must be unique.</span>
         <button class="button primary" id="saveBlockButton" type="submit">Add block</button>
       </div>
     </form>
@@ -529,8 +518,7 @@
       const initialBlocks = [{
         sequence: 1,
         name: "Driver List",
-        id: "DL",
-        outputPrefix: "DL",
+        id: "DL1",
         outputStart: 1,
         outputEnd: 16,
         inputs: [],
@@ -556,16 +544,14 @@
         name: document.getElementById("blockName"),
         id: document.getElementById("blockId"),
         formGrid: document.getElementById("formGrid"),
-        prefix: document.getElementById("outputPrefix"),
-        outputStart: document.getElementById("outputStart"),
-        outputEnd: document.getElementById("outputEnd"),
         inputSource: document.getElementById("inputSource"),
         inputStart: document.getElementById("inputStart"),
         inputEnd: document.getElementById("inputEnd"),
         pendingInputs: document.getElementById("pendingInputs"),
+        inputCount: document.getElementById("inputCount"),
+        outputRangePreview: document.getElementById("outputRangePreview"),
         error: document.getElementById("formError"),
         saveButton: document.getElementById("saveBlockButton"),
-        topSaveButton: document.getElementById("topSaveBlockButton"),
         formTitle: document.getElementById("formTitle"),
         formDescription: document.getElementById("formDescription"),
         inputsEditor: document.getElementById("inputsEditor"),
@@ -588,18 +574,94 @@
       let toastTimer;
       elements.planName.value = planName;
 
+      function normalizeMergedBlockIds(sourceBlocks) {
+        const ids = new Set();
+        const idMap = new Map();
+        const normalized = sourceBlocks.map((block, index) => {
+          if (!block || typeof block !== "object" || Array.isArray(block)) return block;
+          const oldId = String(block.id || "").trim().toUpperCase();
+          let id = oldId;
+          if (!/^[A-Z]{2}\d$/.test(id) && /^[A-Z0-9]{2}$/.test(id)) {
+            const oldPrefix = String(block.outputPrefix || "").trim().toUpperCase();
+            if (/^[A-Z]{2}\d$/.test(oldPrefix) && !ids.has(oldPrefix)) {
+              id = oldPrefix;
+            } else {
+              let letters = oldId.replace(/[^A-Z]/g, "").slice(0, 2);
+              if (letters.length === 0) letters = "BL";
+              if (letters.length === 1) letters += "X";
+              const preferredDigit = /\d$/.test(oldPrefix) ? oldPrefix.slice(-1) : "1";
+              id = "";
+              for (let offset = 0; offset < 10; offset += 1) {
+                const digit = String((Number(preferredDigit) + offset) % 10);
+                const candidate = `${letters}${digit}`;
+                if (!ids.has(candidate)) {
+                  id = candidate;
+                  break;
+                }
+              }
+              if (!id) {
+                for (let first = 0; first < 26 && !id; first += 1) {
+                  for (let second = 0; second < 26 && !id; second += 1) {
+                    for (let digit = 0; digit < 10; digit += 1) {
+                      const candidate = `${String.fromCharCode(65 + first)}${String.fromCharCode(65 + second)}${digit}`;
+                      if (!ids.has(candidate)) {
+                        id = candidate;
+                        break;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+          if (id) {
+            ids.add(id);
+            idMap.set(oldId, id);
+          }
+          return { ...block, id };
+        });
+
+        return normalized.map(block => {
+          if (!block || typeof block !== "object" || Array.isArray(block)) return block;
+          return {
+            ...block,
+            inputs: Array.isArray(block.inputs) ? block.inputs.map(input => {
+              if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+              return {
+                ...input,
+                sourceId: idMap.get(String(input.sourceId || "").trim().toUpperCase()) || input.sourceId
+              };
+            }) : block.inputs,
+            ...(block.lapCounts && typeof block.lapCounts === "object" ? {
+              lapCounts: Object.fromEntries(Object.entries(block.lapCounts).map(([key, value]) => {
+                const separator = key.indexOf(":");
+                const sourceId = separator < 0 ? key : key.slice(0, separator);
+                return [`${idMap.get(sourceId) || sourceId}${separator < 0 ? "" : key.slice(separator)}`, value];
+              }))
+            } : {}),
+            ...(block.times && typeof block.times === "object" ? {
+              times: Object.fromEntries(Object.entries(block.times).map(([key, value]) => {
+                const separator = key.indexOf(":");
+                const sourceId = separator < 0 ? key : key.slice(0, separator);
+                return [`${idMap.get(sourceId) || sourceId}${separator < 0 ? "" : key.slice(separator)}`, value];
+              }))
+            } : {})
+          };
+        });
+      }
+
       function loadBlocks() {
         try {
           const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
           if (Array.isArray(saved) && saved.length && saved[0].type === "driver") {
-            return saved.map((block, index) => {
+            const migrated = normalizeMergedBlockIds(saved);
+            return migrated.map((block, index) => {
               const type = index === 0 ? "driver" : block.type === "finish" ? "finish" : "stage";
               const formatType = normalizeBlockFormat(block.formatType);
               return {
                 sequence: index + 1,
                 name: String(block.name || ""),
                 id: String(block.id || ""),
-                outputPrefix: String(block.outputPrefix || ""),
                 outputStart: Number(block.outputStart),
                 outputEnd: Number(block.outputEnd),
                 inputs: Array.isArray(block.inputs) ? block.inputs : [],
@@ -700,7 +762,7 @@
             const savedLaps = block.lapCounts && block.lapCounts[key];
             rangeResults.push({
               key,
-              variable: `${source.outputPrefix}.${seed}`,
+              variable: `${source.id}.${seed}`,
               laps: savedLaps === "" || savedLaps === null || savedLaps === undefined || !Number.isFinite(Number(savedLaps))
                 ? null
                 : Number(savedLaps),
@@ -733,7 +795,7 @@
         let place = 0;
         const rows = groups.length
           ? groups.map(group => {
-            const rangeLabel = formatRange(group.source.outputPrefix, group.input.start, group.input.end);
+            const rangeLabel = formatRange(group.source.id, group.input.start, group.input.end);
             const resultRows = group.results.map(result => {
               place += 1;
               return `
@@ -780,10 +842,11 @@
           const inputMarkup = block.inputs.length
             ? block.inputs.map((input, inputIndex) => {
               const source = blocks.find(item => item.id === input.sourceId);
-              const sourcePrefix = source ? source.outputPrefix : "?";
+              const sourcePrefix = source ? source.id : "?";
               return `<div class="input-entry"><span class="input-ref">${escapeHtml(formatRange(sourcePrefix, input.start, input.end))}${source ? ` <small>from ${escapeHtml(source.name)}</small>` : " <small>(missing source)</small>"}</span>${block.type !== "driver" ? `<button class="remove-input" type="button" data-remove-input="${inputIndex}" aria-label="Remove input range"><svg viewBox="0 0 16 16" fill="none"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>` : ""}</div>`;
             }).join("")
             : '<span class="variable-empty">No input variables</span>';
+          const inputCount = countInputVariables(block.inputs);
           const notesButton = `<button class="button small" type="button" data-edit-notes aria-label="Open notes for ${escapeHtml(block.name)}">${block.notes && block.notes.trim() ? "Notes •" : "Notes"}</button>`;
           const driverEdit = block.type === "driver"
             ? `<div class="driver-edit"><label class="field-label" for="driverSeedCount">Seed count</label><input id="driverSeedCount" type="number" min="1" max="999" value="${block.outputEnd}" aria-label="Driver seed count"><button class="button small" type="button" data-save-driver>Save</button><button class="button small" type="button" data-edit-block>Edit</button>${notesButton}</div>`
@@ -793,7 +856,7 @@
 
           const outputMarkup = block.type === "finish"
             ? '<span class="variable-chip output">Overall result</span>'
-            : `<span class="variable-chip output">${escapeHtml(formatRange(block.outputPrefix, block.outputStart, block.outputEnd))}</span>`;
+            : `<span class="variable-chip output">${escapeHtml(formatRange(block.id, block.outputStart, block.outputEnd))}</span>`;
           const formatSelector = block.type === "stage"
             ? `<div class="block-format"><label for="block-format-${escapeHtml(block.id)}">Format</label><select id="block-format-${escapeHtml(block.id)}" data-block-format aria-label="Format for ${escapeHtml(block.name)}">${BLOCK_FORMATS.map(format => `<option value="${escapeHtml(format)}"${block.formatType === format ? " selected" : ""}>${escapeHtml(format)}</option>`).join("")}</select></div>`
             : "";
@@ -805,7 +868,7 @@
                 <div class="block-kind">${block.type === "driver" ? "Starting grid" : block.type === "finish" ? "Finish" : `Stage ${index + 1}`}</div>
               </div>
               <div class="block-column">
-                <span class="field-label">Inputs</span>
+                <span class="field-label">Inputs (${inputCount})</span>
                 <div class="input-list" style="--input-rows:${Math.max(1, Math.ceil(block.inputs.length / 2))}">${inputMarkup}</div>
               </div>
               <div class="block-column">
@@ -823,7 +886,7 @@
         const latestBlock = blocks[blocks.length - 1];
         elements.blockCount.innerHTML = `${blocks.length} <span class="stat-unit">${blocks.length === 1 ? "block" : "blocks"}</span>`;
         elements.seedCount.innerHTML = `${driverBlock.outputEnd - driverBlock.outputStart + 1} <span class="stat-unit">in list</span>`;
-        elements.latestOutput.textContent = latestBlock.type === "finish" ? "Overall result" : formatRange(latestBlock.outputPrefix, latestBlock.outputStart, latestBlock.outputEnd);
+        elements.latestOutput.textContent = latestBlock.type === "finish" ? "Overall result" : formatRange(latestBlock.id, latestBlock.outputStart, latestBlock.outputEnd);
         elements.sequenceHint.textContent = `${blocks.length} ${blocks.length === 1 ? "block" : "blocks"} · run from top to bottom`;
         elements.addFinishButton.hidden = blocks.some(block => block.type === "finish");
         if (!elements.flowChart.hidden) renderFlowChart();
@@ -879,14 +942,16 @@
           const inputGroups = new Map();
           block.inputs.forEach(input => {
             const source = byId.get(input.sourceId);
-            if (!inputGroups.has(input.sourceId)) inputGroups.set(input.sourceId, { source, ranges: [] });
-            inputGroups.get(input.sourceId).ranges.push(formatRange(source ? source.outputPrefix : "?", input.start, input.end));
+            if (!inputGroups.has(input.sourceId)) inputGroups.set(input.sourceId, { source, ranges: [], inputs: [] });
+            const group = inputGroups.get(input.sourceId);
+            group.ranges.push(formatRange(source ? source.id : "?", input.start, input.end));
+            group.inputs.push(input);
           });
           const inputMarkup = inputGroups.size
             ? Array.from(inputGroups.values(), group => `
               <div class="flow-source" data-flow-source-id="${escapeHtml(group.source ? group.source.id : "")}">
                 <span class="flow-source-name">${escapeHtml(group.source ? group.source.name : "Missing source")}</span>
-                <span class="flow-range">${group.ranges.map(escapeHtml).join(" · ")}</span>
+                <span class="flow-range">${group.ranges.map(escapeHtml).join(" · ")} (${countInputVariables(group.inputs)})</span>
               </div>`).join("")
             : '<span class="flow-empty">Starting seed list</span>';
 
@@ -898,11 +963,11 @@
             </div>
             <h3>${escapeHtml(block.name)}</h3>
             ${block.type === "stage" ? `<div class="flow-format">${escapeHtml(block.formatType || BLOCK_FORMATS[0])}</div>` : ""}
-            <div class="flow-content-label">Inputs</div>
+            <div class="flow-content-label">Inputs (${countInputVariables(block.inputs)})</div>
             <div class="flow-inputs">${inputMarkup}</div>
             <div class="flow-output">
               <div class="flow-content-label">Output</div>
-              <div class="flow-output-value">${block.type === "finish" ? "Overall result" : escapeHtml(formatRange(block.outputPrefix, block.outputStart, block.outputEnd))}</div>
+              <div class="flow-output-value">${block.type === "finish" ? "Overall result" : escapeHtml(formatRange(block.id, block.outputStart, block.outputEnd))}</div>
             </div>`;
           elements.flowNodes.appendChild(node);
         });
@@ -965,16 +1030,12 @@
         elements.form.reset();
         elements.formGrid.hidden = false;
         elements.formGrid.querySelectorAll("input").forEach(input => { input.disabled = false; });
-        elements.outputStart.disabled = false;
-        elements.outputStart.value = "1";
-        elements.outputEnd.value = "8";
         elements.inputStart.value = "1";
         elements.inputEnd.value = "8";
         elements.error.textContent = "";
         elements.formDescription.textContent = "Inputs can reference outputs from any earlier block.";
         elements.formTitle.textContent = `Add block #${String(blocks.length + 1).padStart(2, "0")}`;
         elements.saveButton.textContent = "Add block";
-        elements.topSaveButton.textContent = "Add block";
         elements.inputsEditor.hidden = false;
         setInputSources(blocks);
         renderPendingInputs();
@@ -991,17 +1052,12 @@
         elements.form.reset();
         elements.name.value = block.name;
         elements.id.value = block.id;
-        elements.prefix.value = block.outputPrefix;
-        elements.outputStart.value = block.outputStart;
-        elements.outputEnd.value = block.outputEnd;
         elements.formGrid.hidden = block.type === "finish";
         elements.formGrid.querySelectorAll("input").forEach(input => { input.disabled = block.type === "finish"; });
-        elements.outputStart.disabled = block.type === "driver" || block.type === "finish";
         elements.error.textContent = "";
         elements.formTitle.textContent = block.type === "finish" ? "Edit finish variables" : `Edit block #${String(block.sequence).padStart(2, "0")}`;
         elements.formDescription.textContent = block.type === "finish" ? "Choose variables to include in the overall result." : "Update this block's details and input variables.";
         elements.saveButton.textContent = "Save changes";
-        elements.topSaveButton.textContent = "Save changes";
         elements.inputsEditor.hidden = block.type === "driver";
         const blockIndex = blocks.indexOf(block);
         setInputSources(blocks.slice(0, blockIndex).filter(item => item.type !== "finish"));
@@ -1014,7 +1070,7 @@
       function setInputSources(sources) {
         sources = sources.filter(block => block.type !== "finish");
         elements.inputSource.innerHTML = sources.map(block =>
-          `<option value="${escapeHtml(block.id)}">${escapeHtml(block.name)} · ${escapeHtml(formatRange(block.outputPrefix, block.outputStart, block.outputEnd))}</option>`
+          `<option value="${escapeHtml(block.id)}">${escapeHtml(block.name)} · ${escapeHtml(formatRange(block.id, block.outputStart, block.outputEnd))}</option>`
         ).join("");
         elements.inputSource.disabled = sources.length === 0;
         if (sources.length === 0) return;
@@ -1037,9 +1093,11 @@
       function renderPendingInputs() {
         const editingBlock = blocks.find(block => block.id === editingBlockId);
         const isFinishBlock = editingBlock && editingBlock.type === "finish";
+        const inputCount = countInputVariables(pendingInputs);
+        elements.inputCount.textContent = `Input count: ${inputCount}`;
         elements.pendingInputs.innerHTML = pendingInputs.map((input, index) => {
           const source = blocks.find(block => block.id === input.sourceId);
-          const range = source ? formatRange(source.outputPrefix, input.start, input.end) : "?";
+          const range = source ? formatRange(source.id, input.start, input.end) : "?";
           const sortBy = ["laps", "time", "order"].includes(input.sortBy) ? input.sortBy : "order";
           const sortSelector = isFinishBlock
             ? `<label class="pending-sort">Sort by
@@ -1052,6 +1110,51 @@
             : "";
           return `<div class="pending-chip"><span>${escapeHtml(range)}</span>${sortSelector}<button type="button" data-pending-index="${index}" aria-label="Remove ${escapeHtml(range)} input">×</button></div>`;
         }).join("");
+        updateOutputRangePreview(editingBlock, inputCount);
+      }
+
+      function updateOutputRangePreview(editingBlock = blocks.find(block => block.id === editingBlockId), inputCount = countInputVariables(pendingInputs)) {
+        if (editingBlock && editingBlock.type === "finish") {
+          elements.outputRangePreview.textContent = "Output: Overall result";
+          return;
+        }
+        const id = elements.id.value.trim().toUpperCase();
+        if (editingBlock && editingBlock.type === "driver") {
+          const outputId = /^[A-Z]{2}\d$/.test(id) ? id : editingBlock.id;
+          elements.outputRangePreview.textContent = `Output range: ${formatRange(outputId, editingBlock.outputStart, editingBlock.outputEnd)}`;
+          return;
+        }
+        elements.outputRangePreview.textContent = inputCount > 0 && /^[A-Z]{2}\d$/.test(id)
+          ? `Output range: ${formatRange(id, 1, inputCount)}`
+          : "Output range will appear once the ID and input variables are set.";
+      }
+
+      function countInputVariables(inputs) {
+        const rangesBySource = new Map();
+        inputs.forEach(input => {
+          if (!Number.isInteger(input.start) || !Number.isInteger(input.end) || input.start > input.end) return;
+          if (!rangesBySource.has(input.sourceId)) rangesBySource.set(input.sourceId, []);
+          rangesBySource.get(input.sourceId).push([input.start, input.end]);
+        });
+
+        let count = 0;
+        rangesBySource.forEach(ranges => {
+          ranges.sort((left, right) => left[0] - right[0]);
+          let start = ranges[0][0];
+          let end = ranges[0][1];
+          for (let index = 1; index < ranges.length; index += 1) {
+            const range = ranges[index];
+            if (range[0] <= end + 1) {
+              end = Math.max(end, range[1]);
+            } else {
+              count += end - start + 1;
+              start = range[0];
+              end = range[1];
+            }
+          }
+          count += end - start + 1;
+        });
+        return count;
       }
 
       function pruneFinishLapCounts(block) {
@@ -1075,11 +1178,15 @@
         const end = single ? start : Number(elements.inputEnd.value);
         if (!source) return setError("Choose a previous block as the input source.");
         if (!Number.isInteger(start) || !Number.isInteger(end) || start < source.outputStart || end > source.outputEnd || start > end) {
-          return setError(`Enter a range within ${formatRange(source.outputPrefix, source.outputStart, source.outputEnd)}.`);
+          return setError(`Enter a range within ${formatRange(source.id, source.outputStart, source.outputEnd)}.`);
         }
         const duplicate = pendingInputs.some(input => input.sourceId === source.id && input.start === start && input.end === end);
         if (duplicate) return setError("That input range has already been added.");
         const editingBlock = editingBlockId && blocks.find(block => block.id === editingBlockId);
+        if ((!editingBlock || editingBlock.type !== "finish") &&
+          countInputVariables([...pendingInputs, { sourceId: source.id, start, end }]) > 999) {
+          return setError("A block can have at most 999 input variables.");
+        }
         pendingInputs.push({ sourceId: source.id, start, end, ...(editingBlock && editingBlock.type === "finish" ? { sortBy: "order" } : {}) });
         elements.error.textContent = "";
         renderPendingInputs();
@@ -1093,14 +1200,13 @@
         event.preventDefault();
         const name = elements.name.value.trim();
         const id = elements.id.value.trim().toUpperCase();
-        const prefix = elements.prefix.value.trim().toUpperCase();
-        const outputStart = Number(elements.outputStart.value);
-        const outputEnd = Number(elements.outputEnd.value);
         const editingBlock = editingBlockId
           ? blocks.find(block => block.id === editingBlockId)
           : null;
         const isDriverBlock = editingBlock && editingBlock.type === "driver";
         const isFinishBlock = editingBlock && editingBlock.type === "finish";
+        const outputStart = isDriverBlock ? editingBlock.outputStart : 1;
+        const outputEnd = isDriverBlock ? editingBlock.outputEnd : countInputVariables(pendingInputs);
         if (isFinishBlock) {
           if (pendingInputs.length === 0) return setError("Add at least one input range for the overall result.");
           const previousInputs = editingBlock.inputs;
@@ -1127,17 +1233,13 @@
           return;
         }
         if (!name) return setError("Give this block a name.");
-        if (!/^[A-Z0-9]{2}$/.test(id)) return setError("Block ID must be exactly two letters or numbers.");
+        if (!/^[A-Z]{2}\d$/.test(id)) return setError("Block ID / output prefix must be two letters followed by a digit.");
         if (blocks.some(block => block !== editingBlock && block.id.toUpperCase() === id)) return setError("That block ID is already in use.");
-        if (!/^[A-Z0-9]{1,4}$/.test(prefix)) return setError("Output prefix must be 1–4 letters or numbers.");
+        if (!isDriverBlock && pendingInputs.length === 0) return setError("Add at least one input range from an earlier block.");
         if (!Number.isInteger(outputStart) || !Number.isInteger(outputEnd) || outputStart < 1 || outputEnd > 999 || outputStart > outputEnd) {
           return setError("Enter a valid output range from 1 to 999.");
         }
-        if (!isDriverBlock && pendingInputs.length === 0) return setError("Add at least one input range from an earlier block.");
-        const overlaps = blocks.some(block => block !== editingBlock && block.type !== "finish" && block.outputPrefix.toUpperCase() === prefix &&
-          outputStart <= block.outputEnd && outputEnd >= block.outputStart);
-        if (overlaps) return setError("That output range overlaps variables already in use. Choose another prefix or range.");
-
+        if (outputEnd > 999) return setError("A block can have at most 999 input variables.");
         if (editingBlock) {
           const hasInvalidDependentRange = blocks.some(block => block !== editingBlock &&
             block.inputs.some(input => input.sourceId === editingBlock.id &&
@@ -1148,7 +1250,6 @@
           const oldId = editingBlock.id;
           editingBlock.name = name;
           editingBlock.id = id;
-          editingBlock.outputPrefix = prefix;
           editingBlock.outputStart = outputStart;
           editingBlock.outputEnd = outputEnd;
           editingBlock.inputs = isDriverBlock ? [] : pendingInputs.map(input => ({ ...input }));
@@ -1178,7 +1279,6 @@
             sequence: blocks.length + 1,
             name,
             id,
-            outputPrefix: prefix,
             outputStart,
             outputEnd,
             inputs: pendingInputs.map(input => ({ ...input })),
@@ -1202,23 +1302,19 @@
 
       function addFinishBlock() {
         if (blocks.some(block => block.type === "finish")) return;
-        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-        let id = blocks.some(block => block.id === "FN") ? "" : "FN";
-        for (let first = 0; first < alphabet.length && !id; first += 1) {
-          for (let second = 0; second < alphabet.length; second += 1) {
-            const candidate = alphabet[first] + alphabet[second];
-            if (!blocks.some(block => block.id === candidate)) {
-              id = candidate;
-              break;
-            }
+        let id = "";
+        for (let digit = 1; digit <= 9; digit += 1) {
+          const candidate = `FN${digit}`;
+          if (!blocks.some(block => block.id === candidate)) {
+            id = candidate;
+            break;
           }
         }
-        if (!id) return showToast("No available two-character block ID for the Finish block.");
+        if (!id) return showToast("No available block ID for the Finish block.");
         blocks.push({
           sequence: blocks.length + 1,
           name: "Finish",
           id,
-          outputPrefix: "FIN",
           outputStart: 1,
           outputEnd: 1,
           inputs: [],
@@ -1324,14 +1420,13 @@
 
         const imported = [];
         const ids = new Set();
-        const outputs = [];
-        plan.blocks.forEach((sourceBlock, index) => {
+        const normalizedBlocks = normalizeMergedBlockIds(plan.blocks);
+        normalizedBlocks.forEach((sourceBlock, index) => {
           if (!sourceBlock || typeof sourceBlock !== "object" || Array.isArray(sourceBlock)) {
             throw new Error(`Block ${index + 1} is not valid.`);
           }
           const name = typeof sourceBlock.name === "string" ? sourceBlock.name.trim() : "";
           const id = typeof sourceBlock.id === "string" ? sourceBlock.id.trim().toUpperCase() : "";
-          const outputPrefix = typeof sourceBlock.outputPrefix === "string" ? sourceBlock.outputPrefix.trim().toUpperCase() : "";
           const outputStart = sourceBlock.outputStart;
           const outputEnd = sourceBlock.outputEnd;
           const inputs = sourceBlock.inputs;
@@ -1339,8 +1434,7 @@
           const type = index === 0 ? "driver" : sourceBlock.type === "finish" ? "finish" : "stage";
 
           if (!name || name.length > 40) throw new Error(`Block ${index + 1} needs a name up to 40 characters.`);
-          if (!/^[A-Z0-9]{2}$/.test(id) || ids.has(id)) throw new Error(`Block ${index + 1} has an invalid or duplicate ID.`);
-          if (!/^[A-Z0-9]{1,4}$/.test(outputPrefix)) throw new Error(`Block ${index + 1} has an invalid output prefix.`);
+          if (!/^[A-Z]{2}\d$/.test(id) || ids.has(id)) throw new Error(`Block ${index + 1} has an invalid or duplicate ID.`);
           if (!Number.isInteger(outputStart) || !Number.isInteger(outputEnd) || outputStart < 1 || outputEnd > 999 || outputStart > outputEnd) {
             throw new Error(`Block ${index + 1} has an invalid output range.`);
           }
@@ -1355,10 +1449,6 @@
           if (type === "finish" && index !== plan.blocks.length - 1) {
             throw new Error("The Finish block must be the final block.");
           }
-          if (type !== "finish" && outputs.some(output => output.prefix === outputPrefix && outputStart <= output.end && outputEnd >= output.start)) {
-            throw new Error(`Block ${index + 1} has an output range that overlaps an existing variable.`);
-          }
-
           const cleanInputs = [];
           const inputRanges = new Set();
           inputs.forEach(input => {
@@ -1428,12 +1518,10 @@
           }
 
           ids.add(id);
-          if (type !== "finish") outputs.push({ prefix: outputPrefix, start: outputStart, end: outputEnd });
           imported.push({
             sequence: index + 1,
             name,
             id,
-            outputPrefix,
             outputStart,
             outputEnd,
             inputs: cleanInputs,
@@ -1505,7 +1593,7 @@
         elements.notesTitle.textContent = `${block.name} notes`;
         elements.notesSubtitle.textContent = block.type === "finish"
           ? `Block ${String(block.sequence).padStart(2, "0")} · ${block.id} · Overall result`
-          : `Block ${String(block.sequence).padStart(2, "0")} · ${block.id} · ${formatRange(block.outputPrefix, block.outputStart, block.outputEnd)}`;
+          : `Block ${String(block.sequence).padStart(2, "0")} · ${block.id} · ${formatRange(block.id, block.outputStart, block.outputEnd)}`;
         elements.notesText.value = block.notes || "";
         updateNotesCount();
         elements.notesDialog.showModal();
@@ -1531,7 +1619,7 @@
         const driver = blocks[0];
         const isDefaultPlan = planName === DEFAULT_PLAN_NAME && blocks.length === 1 &&
           driver.type === "driver" && driver.name === "Driver List" && driver.id === "DL" &&
-          driver.outputPrefix === "DL" && driver.outputStart === 1 && driver.outputEnd === 16 &&
+          driver.id === "DL1" && driver.outputStart === 1 && driver.outputEnd === 16 &&
           driver.inputs.length === 0 && !(driver.notes || "").trim();
         if (!isDefaultPlan && !window.confirm("Start a new plan? The current race will be replaced.")) return;
 
@@ -1595,8 +1683,10 @@
         planName = elements.planName.value;
         persist();
       });
-      elements.id.addEventListener("input", () => { elements.id.value = elements.id.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2); });
-      elements.prefix.addEventListener("input", () => { elements.prefix.value = elements.prefix.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4); });
+      elements.id.addEventListener("input", () => {
+        elements.id.value = elements.id.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
+        updateOutputRangePreview();
+      });
       elements.inputSource.addEventListener("change", () => {
         const source = blocks.find(block => block.id === elements.inputSource.value);
         if (!source) return;

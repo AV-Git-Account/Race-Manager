@@ -13,14 +13,13 @@ Your plan is saved automatically in the browser on your device. It is not automa
 1. Enter a name in **Plan name**.
 2. Set the number of starting drivers in the **Driver List** block using **Driver seed count**, then select **Save**.
 3. Select **Add a block** to add a stage.
-4. Enter the block's name, ID, output prefix, and output seed range:
-   - **Block ID** is a unique two-character letter/number code that identifies the block, for example `QF`.
-   - **Output prefix** labels the variables produced by the block, for example `QF` produces variables like `QF.1`.
-   - These values can match, but they have separate purposes.
-5. Add one or more input ranges from earlier blocks. Select the source block, enter the seed number(s), then choose **Add single** or **Add range**.
+4. Enter the block's name and combined ID/output prefix:
+   - The unique ID must contain two letters followed by a digit, for example `QF1`.
+   - The ID also labels the variables produced by the block, such as `QF1.1`.
+5. Add one or more input ranges from earlier blocks. Select the source block, enter the seed number(s), then choose **Add single** or **Add range**. The input count is shown in the form and block list, and sets the output range automatically, starting at 1.
 6. Select **Add block** to save. Blocks are automatically numbered in sequence.
 
-The output range describes the seeds produced by that stage. Race Manager organizes the ranges and dependencies; it does not calculate race outcomes automatically.
+Race Manager organizes the ranges and dependencies; it does not calculate race outcomes automatically.
 
 ### Block formats
 
@@ -46,7 +45,7 @@ Each regular stage has a format selector. Available formats are:
 
 ## View the flowchart
 
-Select **Show flow chart** above the block list to see block dependencies, input ranges, outputs, and stage formats. Select it again to return to the block list. The chart can scroll horizontally for longer plans.
+Select **Show flow chart** above the block list to see block dependencies, input ranges, outputs, and stage formats. The total input count appears beside each **Inputs** heading, and each source's listed ranges share a combined variable count in parentheses. Select the toggle again to return to the block list. The chart can scroll horizontally for longer plans.
 
 Select **Print** beside the view toggle to print the currently displayed block list or flowchart. Switch views before printing if you want to print the other layout, and choose portrait or landscape in the print dialog.
 
