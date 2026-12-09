@@ -1,0 +1,173 @@
+{
+  "app": "Race Manager",
+  "version": 1,
+  "planName": "The Big Event",
+  "exportedAt": "2026-12-08T10:56:11.700Z",
+  "blocks": [
+    {
+      "sequence": 1,
+      "name": "Driver List",
+      "id": "DL",
+      "outputPrefix": "DL",
+      "outputStart": 1,
+      "outputEnd": 16,
+      "inputs": [],
+      "notes": "",
+      "type": "driver"
+    },
+    {
+      "sequence": 2,
+      "name": "Qualifying",
+      "id": "QF",
+      "outputPrefix": "QF",
+      "outputStart": 1,
+      "outputEnd": 16,
+      "inputs": [
+        {
+          "sourceId": "DL",
+          "start": 1,
+          "end": 16
+        }
+      ],
+      "notes": "",
+      "type": "stage",
+      "formatType": "Round Robin"
+    },
+    {
+      "sequence": 3,
+      "name": "Group 3",
+      "id": "G3",
+      "outputPrefix": "G3",
+      "outputStart": 1,
+      "outputEnd": 6,
+      "inputs": [
+        {
+          "sourceId": "QF",
+          "start": 13,
+          "end": 16
+        }
+      ],
+      "notes": "",
+      "type": "stage",
+      "formatType": "Round Robin"
+    },
+    {
+      "sequence": 4,
+      "name": "Group 2",
+      "id": "G2",
+      "outputPrefix": "G2",
+      "outputStart": 1,
+      "outputEnd": 6,
+      "inputs": [
+        {
+          "sourceId": "QF",
+          "start": 7,
+          "end": 12
+        }
+      ],
+      "notes": "",
+      "type": "stage",
+      "formatType": "Round Robin"
+    },
+    {
+      "sequence": 5,
+      "name": "Group 1",
+      "id": "G1",
+      "outputPrefix": "G1",
+      "outputStart": 1,
+      "outputEnd": 6,
+      "inputs": [
+        {
+          "sourceId": "QF",
+          "start": 1,
+          "end": 6
+        }
+      ],
+      "notes": "",
+      "type": "stage",
+      "formatType": "Round Robin"
+    },
+    {
+      "sequence": 6,
+      "name": "2nd Chance",
+      "id": "2C",
+      "outputPrefix": "2C",
+      "outputStart": 1,
+      "outputEnd": 8,
+      "inputs": [
+        {
+          "sourceId": "G3",
+          "start": 2,
+          "end": 6
+        },
+        {
+          "sourceId": "G2",
+          "start": 2,
+          "end": 6
+        },
+        {
+          "sourceId": "G1",
+          "start": 2,
+          "end": 6
+        }
+      ],
+      "notes": "",
+      "type": "stage",
+      "formatType": "Round Robin"
+    },
+    {
+      "sequence": 7,
+      "name": "Final",
+      "id": "F1",
+      "outputPrefix": "F1",
+      "outputStart": 1,
+      "outputEnd": 6,
+      "inputs": [
+        {
+          "sourceId": "G1",
+          "start": 1,
+          "end": 1
+        },
+        {
+          "sourceId": "G2",
+          "start": 1,
+          "end": 1
+        },
+        {
+          "sourceId": "G3",
+          "start": 1,
+          "end": 1
+        },
+        {
+          "sourceId": "2C",
+          "start": 3,
+          "end": 6
+        }
+      ],
+      "notes": "",
+      "type": "stage",
+      "formatType": "Round Robin"
+    },
+    {
+      "sequence": 8,
+      "name": "Finish",
+      "id": "FN",
+      "outputPrefix": "FIN",
+      "outputStart": 1,
+      "outputEnd": 1,
+      "inputs": [
+        {
+          "sourceId": "F1",
+          "start": 1,
+          "end": 6,
+          "sortBy": "order"
+        }
+      ],
+      "notes": "",
+      "type": "finish",
+      "lapCounts": {},
+      "times": {},
+      "collapsed": true
+    }
+  ]
+}
