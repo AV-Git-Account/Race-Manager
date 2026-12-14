@@ -858,7 +858,7 @@
             ? '<span class="variable-chip output">Overall result</span>'
             : `<span class="variable-chip output">${escapeHtml(formatRange(block.id, block.outputStart, block.outputEnd))}</span>`;
           const formatSelector = block.type === "stage"
-            ? `<div class="block-format"><label for="block-format-${escapeHtml(block.id)}">Format</label><select id="block-format-${escapeHtml(block.id)}" data-block-format aria-label="Format for ${escapeHtml(block.name)}">${BLOCK_FORMATS.map(format => `<option value="${escapeHtml(format)}"${block.formatType === format ? " selected" : ""}>${escapeHtml(format)}</option>`).join("")}</select></div>`
+            ? `<div class="block-format"><label for="block-format-${escapeHtml(block.id)}">RCAi Race</label><select id="block-format-${escapeHtml(block.id)}" data-block-format aria-label="Format for ${escapeHtml(block.name)}">${BLOCK_FORMATS.map(format => `<option value="${escapeHtml(format)}"${block.formatType === format ? " selected" : ""}>${escapeHtml(format)}</option>`).join("")}</select></div>`
             : "";
           card.innerHTML = `
             <div class="block-main">
