@@ -235,7 +235,7 @@
 
     .inputs-editor { margin-top: 18px; padding-top: 16px; border-top: 1px solid #ffffff12; }
     .inputs-title { margin: 0 0 11px; color: #d7e0da; font-size: 12px; font-weight: 700; }
-    .input-add-row { display: grid; grid-template-columns: minmax(180px, 1fr) 100px auto 100px auto; align-items: end; gap: 10px; max-width: 670px; }
+    .input-add-row { display: grid; grid-template-columns: minmax(180px, 1fr) 100px auto 100px auto auto; align-items: end; gap: 10px; max-width: 760px; }
     .input-add-row input, .input-add-row select { min-height: 36px; margin-top: 5px; }
     .input-pending { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
     .pending-chip { display: flex; align-items: center; gap: 7px; padding: 5px 7px 5px 9px; border: 1px solid #33433e; border-radius: 7px; background: #202e2a; color: #d2e9b0; font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -281,6 +281,7 @@
       .input-add-row label:first-child { grid-column: 1 / -1; }
       .input-add-row #addSingleInputButton { grid-column: 2; }
       .input-add-row #addInputButton { grid-column: 1 / -1; }
+      .input-add-row #addAllInputButton { grid-column: 1 / -1; }
       .form-footer { align-items: flex-start; flex-direction: column; }
       .form-footer .button { width: 100%; }
       .notes-form { padding: 18px; }
@@ -459,6 +460,7 @@
             <input id="inputEnd" type="number" min="1" max="999" value="8">
           </label>
           <button class="button small" id="addInputButton" type="button">Add range</button>
+          <button class="button small" id="addAllInputButton" type="button">All</button>
         </div>
         <div class="input-pending" id="pendingInputs" aria-live="polite"></div>
         <p class="helper" id="inputCount" aria-live="polite">Input count: 0</p>
@@ -724,6 +726,12 @@
         return start === end ? `${prefix}.${start}` : `${prefix}.${start}–${prefix}.${end}`;
       }
 
+      function formatInputRange(input, source) {
+        return source && input.start === source.outputStart && input.end === source.outputEnd
+          ? `${source.id}.All`
+          : formatRange(source ? source.id : "?", input.start, input.end);
+      }
+
       function parseRaceTime(value) {
         if (typeof value !== "string" || !value.trim()) return null;
         const parts = value.trim().split(":");
@@ -795,7 +803,7 @@
         let place = 0;
         const rows = groups.length
           ? groups.map(group => {
-            const rangeLabel = formatRange(group.source.id, group.input.start, group.input.end);
+            const rangeLabel = formatInputRange(group.input, group.source);
             const resultRows = group.results.map(result => {
               place += 1;
               return `
@@ -842,14 +850,15 @@
           const inputMarkup = block.inputs.length
             ? block.inputs.map((input, inputIndex) => {
               const source = blocks.find(item => item.id === input.sourceId);
-              const sourcePrefix = source ? source.id : "?";
-              return `<div class="input-entry"><span class="input-ref">${escapeHtml(formatRange(sourcePrefix, input.start, input.end))}${source ? ` <small>from ${escapeHtml(source.name)}</small>` : " <small>(missing source)</small>"}</span>${block.type !== "driver" ? `<button class="remove-input" type="button" data-remove-input="${inputIndex}" aria-label="Remove input range"><svg viewBox="0 0 16 16" fill="none"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>` : ""}</div>`;
+              return `<div class="input-entry"><span class="input-ref">${escapeHtml(formatInputRange(input, source))}${source ? ` <small>from ${escapeHtml(source.name)}</small>` : " <small>(missing source)</small>"}</span>${block.type !== "driver" ? `<button class="remove-input" type="button" data-remove-input="${inputIndex}" aria-label="Remove input range"><svg viewBox="0 0 16 16" fill="none"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>` : ""}</div>`;
             }).join("")
-            : '<span class="variable-empty">No input variables</span>';
+            : block.type === "driver"
+              ? '<span class="variable-empty">From RCAi Racing List</span>'
+              : '<span class="variable-empty">No input variables</span>';
           const inputCount = countInputVariables(block.inputs);
           const notesButton = `<button class="button small" type="button" data-edit-notes aria-label="Open notes for ${escapeHtml(block.name)}">${block.notes && block.notes.trim() ? "Notes •" : "Notes"}</button>`;
           const driverEdit = block.type === "driver"
-            ? `<div class="driver-edit"><label class="field-label" for="driverSeedCount">Seed count</label><input id="driverSeedCount" type="number" min="1" max="999" value="${block.outputEnd}" aria-label="Driver seed count"><button class="button small" type="button" data-save-driver>Save</button><button class="button small" type="button" data-edit-block>Edit</button>${notesButton}</div>`
+            ? `<div class="driver-edit"><label class="field-label" for="driverSeedCount" title="Actual seed count is per the RCAi Racing List">Plan Seed Count</label><input id="driverSeedCount" type="number" min="1" max="999" value="${block.outputEnd}" aria-label="Plan Seed Count"><button class="button small" type="button" data-save-driver>Save</button><button class="button small" type="button" data-edit-block>Edit</button>${notesButton}</div>`
             : block.type === "finish"
               ? `<div class="block-tools"><button class="button small" type="button" data-edit-block>Edit variables</button>${notesButton}<button class="button small danger" type="button" data-delete-block>Remove</button></div>`
               : `<div class="block-tools"><button class="button small" type="button" data-move-block="up" aria-label="Move ${escapeHtml(block.name)} up" title="Move up"${index === 1 ? " disabled" : ""}>↑</button><button class="button small" type="button" data-move-block="down" aria-label="Move ${escapeHtml(block.name)} down" title="Move down"${index === blocks.length - 1 || blocks[index + 1].type === "finish" ? " disabled" : ""}>↓</button><button class="button small" type="button" data-edit-block>Edit</button>${notesButton}<button class="button small danger" type="button" data-delete-block>Remove</button></div>`;
@@ -858,7 +867,7 @@
             ? '<span class="variable-chip output">Overall result</span>'
             : `<span class="variable-chip output">${escapeHtml(formatRange(block.id, block.outputStart, block.outputEnd))}</span>`;
           const formatSelector = block.type === "stage"
-            ? `<div class="block-format"><label for="block-format-${escapeHtml(block.id)}">Format</label><select id="block-format-${escapeHtml(block.id)}" data-block-format aria-label="Format for ${escapeHtml(block.name)}">${BLOCK_FORMATS.map(format => `<option value="${escapeHtml(format)}"${block.formatType === format ? " selected" : ""}>${escapeHtml(format)}</option>`).join("")}</select></div>`
+            ? `<div class="block-format"><label for="block-format-${escapeHtml(block.id)}">RCAi Race Name</label><select id="block-format-${escapeHtml(block.id)}" data-block-format aria-label="RCAi Race Name for ${escapeHtml(block.name)}">${BLOCK_FORMATS.map(format => `<option value="${escapeHtml(format)}"${block.formatType === format ? " selected" : ""}>${escapeHtml(format)}</option>`).join("")}</select></div>`
             : "";
           card.innerHTML = `
             <div class="block-main">
@@ -944,7 +953,7 @@
             const source = byId.get(input.sourceId);
             if (!inputGroups.has(input.sourceId)) inputGroups.set(input.sourceId, { source, ranges: [], inputs: [] });
             const group = inputGroups.get(input.sourceId);
-            group.ranges.push(formatRange(source ? source.id : "?", input.start, input.end));
+            group.ranges.push(formatInputRange(input, source));
             group.inputs.push(input);
           });
           const inputMarkup = inputGroups.size
@@ -1097,7 +1106,7 @@
         elements.inputCount.textContent = `Input count: ${inputCount}`;
         elements.pendingInputs.innerHTML = pendingInputs.map((input, index) => {
           const source = blocks.find(block => block.id === input.sourceId);
-          const range = source ? formatRange(source.id, input.start, input.end) : "?";
+          const range = formatInputRange(input, source);
           const sortBy = ["laps", "time", "order"].includes(input.sortBy) ? input.sortBy : "order";
           const sortSelector = isFinishBlock
             ? `<label class="pending-sort">Sort by
@@ -1172,11 +1181,11 @@
         });
       }
 
-      function addInputRange(single = false) {
+      function addInputRange({ single = false, all = false } = {}) {
         const source = getInputSources().find(block => block.id === elements.inputSource.value);
-        const start = Number(elements.inputStart.value);
-        const end = single ? start : Number(elements.inputEnd.value);
         if (!source) return setError("Choose a previous block as the input source.");
+        const start = all ? source.outputStart : Number(elements.inputStart.value);
+        const end = all ? source.outputEnd : single ? start : Number(elements.inputEnd.value);
         if (!Number.isInteger(start) || !Number.isInteger(end) || start < source.outputStart || end > source.outputEnd || start > end) {
           return setError(`Enter a range within ${formatRange(source.id, source.outputStart, source.outputEnd)}.`);
         }
@@ -1657,7 +1666,8 @@
       });
       document.getElementById("closeFormButton").addEventListener("click", () => { elements.form.hidden = true; });
       document.getElementById("addInputButton").addEventListener("click", () => addInputRange());
-      document.getElementById("addSingleInputButton").addEventListener("click", () => addInputRange(true));
+      document.getElementById("addSingleInputButton").addEventListener("click", () => addInputRange({ single: true }));
+      document.getElementById("addAllInputButton").addEventListener("click", () => addInputRange({ all: true }));
       document.getElementById("importButton").addEventListener("click", () => elements.importFile.click());
       elements.importFile.addEventListener("change", async () => {
         const file = elements.importFile.files[0];

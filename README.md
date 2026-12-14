@@ -16,7 +16,7 @@ Your plan is saved automatically in the browser on your device. It is not automa
 4. Enter the block's name and combined ID/output prefix:
    - The unique ID must contain two letters followed by a digit, for example `QF1`.
    - The ID also labels the variables produced by the block, such as `QF1.1`.
-5. Add one or more input ranges from earlier blocks. Select the source block, enter the seed number(s), then choose **Add single** or **Add range**. The input count is shown in the form and block list, and sets the output range automatically, starting at 1.
+5. Add one or more input ranges from earlier blocks. Select the source block, enter the seed number(s), then choose **Add single**, **Add range**, or **All** to add every output from that block. The input count is shown in the form and block list, and sets the output range automatically, starting at 1.
 6. Select **Add block** to save. Blocks are automatically numbered in sequence.
 
 Race Manager organizes the ranges and dependencies; it does not calculate race outcomes automatically.
